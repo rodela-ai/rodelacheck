@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -12,9 +13,9 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/rodela-ai/rodelacheck/data"
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/baseline"
-	"github.com/rodela-ai/rodelacheck/internal/check"
-	"github.com/rodela-ai/rodelacheck/internal/checks/all"
 	"github.com/rodela-ai/rodelacheck/internal/config"
 	"github.com/rodela-ai/rodelacheck/internal/engine"
 	"github.com/rodela-ai/rodelacheck/internal/report"
@@ -31,8 +32,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "version":
 		fmt.Fprintln(stdout, version.Full())
 		return 0
-	case "checks":
-		return runChecks(args[1:], stdout, stderr)
+	case "algorithms":
+		return runAlgorithms(args[1:], stdout, stderr)
+	case "db":
+		return runDB(args[1:], stdout, stderr)
 	case "scan":
 		return runScan(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
@@ -46,35 +49,36 @@ func Run(args []string, stdout, stderr io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprint(w, `rodelacheck: post-quantum readiness scanner
+	fmt.Fprint(w, `rodelacheck: algorithm-centric post-quantum readiness scanner
 
 Usage:
   rodelacheck scan [path] [options]
-  rodelacheck checks list
-  rodelacheck checks explain <id>
+  rodelacheck algorithms list
+  rodelacheck algorithms explain <id>
+  rodelacheck db info
+  rodelacheck db verify
   rodelacheck version
 
 Run "rodelacheck scan --help" for scan options.
 `)
 }
 
-func runChecks(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: rodelacheck checks list|explain <id>")
-		return 2
-	}
-	registry, err := all.NewRegistry()
+func runAlgorithms(args []string, stdout, stderr io.Writer) int {
+	catalog, err := algorithm.LoadCatalogFS(data.FS, "algorithms.yaml")
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "usage: rodelacheck algorithms list|explain <id>")
 		return 2
 	}
 	switch args[0] {
 	case "list":
 		w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tSEVERITY\tFAMILY\tPROFILES\tTITLE")
-		for _, c := range registry.All() {
-			meta := c.Meta()
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", meta.ID, meta.Severity, meta.Family, strings.Join(meta.Profiles, ","), meta.Title)
+		fmt.Fprintln(w, "ID\tFAMILY\tSTATUS\tNAME")
+		for _, algorithmInfo := range catalog.All() {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", algorithmInfo.ID, algorithmInfo.Family, algorithmInfo.Status, algorithmInfo.Name)
 		}
 		if err := w.Flush(); err != nil {
 			fmt.Fprintf(stderr, "error: %v\n", err)
@@ -83,58 +87,76 @@ func runChecks(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "explain":
 		if len(args) < 2 {
-			fmt.Fprintln(stderr, "usage: rodelacheck checks explain <id>")
+			fmt.Fprintln(stderr, "usage: rodelacheck algorithms explain <id>")
 			return 2
 		}
-		c, ok := registry.Get(args[1])
+		algorithmInfo, ok := catalog.ByID(args[1])
 		if !ok {
-			fmt.Fprintf(stderr, "error: unknown check %q\n", args[1])
+			fmt.Fprintf(stderr, "error: unknown algorithm %q\n", args[1])
 			return 2
 		}
-		meta := c.Meta()
-		fmt.Fprintf(stdout, "ID: %s\n", meta.ID)
-		fmt.Fprintf(stdout, "Title: %s\n", meta.Title)
-		fmt.Fprintf(stdout, "Severity: %s\n", meta.Severity)
-		fmt.Fprintf(stdout, "Confidence: %s\n", meta.Confidence)
-		fmt.Fprintf(stdout, "Family: %s\n", meta.Family)
-		fmt.Fprintf(stdout, "Profiles: %s\n", strings.Join(meta.Profiles, ", "))
-		if len(meta.Tags) > 0 {
-			fmt.Fprintf(stdout, "Tags: %s\n", strings.Join(meta.Tags, ", "))
+		fmt.Fprintf(stdout, "ID: %s\n", algorithmInfo.ID)
+		fmt.Fprintf(stdout, "Name: %s\n", algorithmInfo.Name)
+		fmt.Fprintf(stdout, "Family: %s\n", algorithmInfo.Family)
+		fmt.Fprintf(stdout, "Status: %s\n", algorithmInfo.Status)
+		if len(algorithmInfo.Aliases) > 0 {
+			fmt.Fprintf(stdout, "Aliases: %s\n", strings.Join(algorithmInfo.Aliases, ", "))
 		}
-		if len(meta.Globs) > 0 {
-			fmt.Fprintf(stdout, "Globs: %s\n", strings.Join(meta.Globs, ", "))
+		if len(algorithmInfo.Standards) > 0 {
+			fmt.Fprintf(stdout, "Standards: %s\n", strings.Join(algorithmInfo.Standards, ", "))
 		}
-		fmt.Fprintf(stdout, "Description: %s\n", meta.Description)
-		if meta.Remediation != "" {
-			fmt.Fprintf(stdout, "Remediation: %s\n", meta.Remediation)
+		if algorithmInfo.Notes != "" {
+			fmt.Fprintf(stdout, "Notes: %s\n", algorithmInfo.Notes)
 		}
-		for _, reference := range meta.References {
+		for _, reference := range algorithmInfo.References {
 			fmt.Fprintf(stdout, "Reference: %s\n", reference)
 		}
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown checks command %q\n", args[0])
+		fmt.Fprintf(stderr, "unknown algorithms command %q\n", args[0])
 		return 2
 	}
+}
+
+func runDB(args []string, stdout, stderr io.Writer) int {
+	catalog, patterns, err := loadData("")
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	if len(args) == 0 || args[0] == "info" {
+		fmt.Fprintf(stdout, "catalog version: %d\n", catalog.Version)
+		fmt.Fprintf(stdout, "catalog updated: %s\n", catalog.Updated)
+		fmt.Fprintf(stdout, "algorithms: %d\n", len(catalog.All()))
+		fmt.Fprintf(stdout, "patterns: %d\n", len(patterns.IDs()))
+		return 0
+	}
+	if args[0] == "verify" {
+		fmt.Fprintf(stdout, "catalog and patterns verified: %d algorithms, %d patterns\n", len(catalog.All()), len(patterns.IDs()))
+		return 0
+	}
+	fmt.Fprintf(stderr, "unknown db command %q\n", args[0])
+	return 2
 }
 
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		profileFlag       = fs.String("profile", "", "profile: nist, cnsa2, ai-resilience, auth-2029 or all")
-		checksFlag        = fs.String("checks", "", "comma-separated check IDs")
-		excludeFlag       = fs.String("exclude-checks", "", "comma-separated check IDs to exclude")
-		formatFlag        = fs.String("format", "text", "output format: text, json, sarif or markdown")
-		outputFlag        = fs.String("output", "-", "output file, or - for stdout")
-		failOnFlag        = fs.String("fail-on", "", "fail at severity: info, low, medium, high, critical or none")
-		baselineFlag      = fs.String("baseline", "", "baseline file to suppress known findings")
-		writeBaselineFlag = fs.String("write-baseline", "", "write current findings as a baseline file")
-		configFlag        = fs.String("config", "", "config file (default: rodelacheck.yaml in the scan root)")
-		allFlag           = fs.Bool("all", false, "include untracked files in Git working-tree mode")
-		revFlag           = fs.String("rev", "", "scan a Git revision without checkout")
-		diffFlag          = fs.String("diff", "", "scan changed files in a Git diff base...head")
-		workersFlag       = fs.Int("workers", runtime.NumCPU(), "number of scan workers")
+		profileFlag         = fs.String("profile", "", "report profile label (default: nist)")
+		formatFlag          = fs.String("format", "text", "output format: text, json, sarif, markdown or cbom")
+		outputFlag          = fs.String("output", "-", "output file, or - for stdout")
+		failOnFlag          = fs.String("fail-on", "", "fail policy: none, classical, hybrid, pqc, unknown or a minimum level 0-3")
+		baselineFlag        = fs.String("baseline", "", "baseline file to suppress known occurrences")
+		writeBaselineFlag   = fs.String("write-baseline", "", "write current occurrences as a baseline file")
+		configFlag          = fs.String("config", "", "config file (default: rodelacheck.yaml in the scan root)")
+		dataFlag            = fs.String("data", "", "data directory with algorithms.yaml and patterns/")
+		excludeAlgoFlag     = fs.String("exclude-algorithms", "", "comma-separated algorithm IDs to exclude")
+		allFlag             = fs.Bool("all", false, "include untracked files in Git working-tree mode")
+		revFlag             = fs.String("rev", "", "scan a Git revision without checkout")
+		diffFlag            = fs.String("diff", "", "scan changed files in a Git diff base...head")
+		workersFlag         = fs.Int("workers", runtime.NumCPU(), "number of scan workers")
+		includeDeclaredFlag = fs.Bool("include-declared", false, "include text and prompt mentions as declared evidence")
 	)
 	fs.Usage = func() {
 		fmt.Fprint(stderr, "Usage: rodelacheck scan [path] [options]\n\n")
@@ -161,9 +183,9 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	format := strings.ToLower(*formatFlag)
 	switch format {
-	case "text", "json", "sarif", "markdown":
+	case "text", "json", "sarif", "markdown", "cbom":
 	default:
-		fmt.Fprintf(stderr, "error: unknown format %q (want text, json, sarif or markdown)\n", *formatFlag)
+		fmt.Fprintf(stderr, "error: unknown format %q (want text, json, sarif, markdown or cbom)\n", *formatFlag)
 		return 2
 	}
 
@@ -186,30 +208,25 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	if flagWasSet(fs, "profile") {
 		profile = *profileFlag
 	}
-	failOn := "high"
+	failOn := "classical"
 	if cfg.FailOn != "" {
 		failOn = cfg.FailOn
 	}
 	if flagWasSet(fs, "fail-on") {
 		failOn = *failOnFlag
 	}
-	threshold, err := parseFailOn(failOn)
+	policy, err := parseFailOn(failOn)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
-	include := cfg.Checks
-	if flagWasSet(fs, "checks") {
-		include = splitList(*checksFlag)
+	includeDeclared := cfg.IncludeDeclared
+	if flagWasSet(fs, "include-declared") {
+		includeDeclared = *includeDeclaredFlag
 	}
-	exclude := cfg.Exclude
-	if flagWasSet(fs, "exclude-checks") {
-		exclude = splitList(*excludeFlag)
-	}
-	severityOverrides, err := cfg.ParsedSeverityOverrides()
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
+	exclude := append([]string(nil), cfg.ExcludeAlgorithms...)
+	if flagWasSet(fs, "exclude-algorithms") {
+		exclude = splitList(*excludeAlgoFlag)
 	}
 	if *revFlag != "" && *diffFlag != "" {
 		fmt.Fprintln(stderr, "error: --rev and --diff are mutually exclusive")
@@ -220,31 +237,22 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	registry, err := all.NewRegistry()
+	catalog, patterns, err := loadData(*dataFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
-	for id := range severityOverrides {
-		if _, ok := registry.Get(id); !ok {
-			fmt.Fprintf(stderr, "error: unknown check ID %q in severity_overrides\n", id)
-			return 2
-		}
-	}
+	excluded := make(map[string]bool, len(exclude))
 	for _, id := range exclude {
 		id = strings.TrimSpace(id)
 		if id == "" {
 			continue
 		}
-		if _, ok := registry.Get(id); !ok {
-			fmt.Fprintf(stderr, "error: unknown check ID %q in exclude\n", id)
+		if _, ok := catalog.ByID(id); !ok {
+			fmt.Fprintf(stderr, "error: unknown algorithm ID %q in exclude_algorithms\n", id)
 			return 2
 		}
-	}
-	selected, err := registry.Select(profile, include, exclude)
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
+		excluded[id] = true
 	}
 
 	src, err := buildSource(absRoot, *revFlag, *diffFlag, *allFlag)
@@ -257,19 +265,22 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	result, err := engine.Run(ctx, engine.Options{
-		Source:            src,
-		Checks:            selected,
-		Ignore:            cfg.Ignore,
-		SeverityOverrides: severityOverrides,
-		Workers:           *workersFlag,
+		Source:          src,
+		Catalog:         catalog,
+		Patterns:        patterns,
+		Ignore:          cfg.Ignore,
+		IncludeDeclared: includeDeclared,
+		Workers:         *workersFlag,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
+	result.Occurrences = filterExcluded(result.Occurrences, excluded)
+	result.Verdict = algorithm.Evaluate(result.Occurrences)
 
 	if *writeBaselineFlag != "" {
-		if err := baseline.Save(*writeBaselineFlag, result.Findings); err != nil {
+		if err := baseline.Save(*writeBaselineFlag, result.Occurrences); err != nil {
 			fmt.Fprintf(stderr, "error: write baseline: %v\n", err)
 			return 2
 		}
@@ -281,14 +292,11 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "error: load baseline: %v\n", err)
 			return 2
 		}
-		result.Findings, hidden = baseline.Filter(result.Findings, b)
+		result.Occurrences, hidden = baseline.Filter(result.Occurrences, b)
 	}
 
 	rep := report.New(result, profile, root, version.Version)
-	rep.Summary.Baselined = hidden
-	for _, c := range selected {
-		rep.Rules = append(rep.Rules, c.Meta())
-	}
+	rep.Baselined = hidden
 
 	var output io.Writer = stdout
 	if *outputFlag != "-" {
@@ -309,6 +317,8 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		err = report.WriteSARIF(output, rep)
 	case "markdown":
 		err = report.WriteMarkdown(output, rep)
+	case "cbom":
+		err = report.WriteCBOM(output, rep)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: write report: %v\n", err)
@@ -317,15 +327,105 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	if len(result.Errors) > 0 {
 		return 2
 	}
-	if threshold == nil {
-		return 0
-	}
-	for _, finding := range result.Findings {
-		if finding.Severity.Rank() >= threshold.Rank() {
-			return 1
-		}
+	if shouldFail(policy, result) {
+		return 1
 	}
 	return 0
+}
+
+func loadData(dir string) (*algorithm.Catalog, *algorithm.PatternSet, error) {
+	var fsys fs.FS
+	if dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !info.IsDir() {
+			return nil, nil, fmt.Errorf("%s: not a directory", dir)
+		}
+		fsys = os.DirFS(dir)
+	} else {
+		fsys = data.FS
+	}
+	catalog, err := algorithm.LoadCatalogFS(fsys, "algorithms.yaml")
+	if err != nil {
+		return nil, nil, err
+	}
+	patterns, err := algorithm.LoadPatternsFS(fsys, "patterns", catalog)
+	if err != nil {
+		return nil, nil, err
+	}
+	return catalog, patterns, nil
+}
+
+type failPolicy struct {
+	none      bool
+	minLevel  int
+	level     bool
+	classical bool
+	hybrid    bool
+	pqc       bool
+	unknown   bool
+}
+
+func parseFailOn(value string) (failPolicy, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" || value == "none" {
+		return failPolicy{none: true}, nil
+	}
+	switch value {
+	case "classical":
+		return failPolicy{classical: true}, nil
+	case "hybrid":
+		return failPolicy{hybrid: true}, nil
+	case "pqc":
+		return failPolicy{pqc: true}, nil
+	case "unknown":
+		return failPolicy{unknown: true}, nil
+	}
+	if len(value) == 1 && value[0] >= '0' && value[0] <= '3' {
+		return failPolicy{level: true, minLevel: int(value[0] - '0')}, nil
+	}
+	return failPolicy{}, fmt.Errorf("invalid --fail-on %q (want none, classical, hybrid, pqc, unknown or 0-3)", value)
+}
+
+func shouldFail(policy failPolicy, result engine.Result) bool {
+	if policy.none {
+		return false
+	}
+	if policy.level {
+		return !result.Verdict.Known || result.Verdict.Level < policy.minLevel
+	}
+	for _, occurrence := range result.Occurrences {
+		rank := occurrence.Status.RiskRank()
+		if policy.classical && rank >= algorithm.StatusClassical.RiskRank() {
+			return true
+		}
+		if policy.hybrid && rank >= algorithm.StatusWeakened.RiskRank() {
+			return true
+		}
+		if policy.pqc && rank >= algorithm.StatusHybrid.RiskRank() {
+			return true
+		}
+		if policy.unknown && occurrence.Status == algorithm.StatusUnknown {
+			return true
+		}
+	}
+	return false
+}
+
+func filterExcluded(occurrences []algorithm.Occurrence, excluded map[string]bool) []algorithm.Occurrence {
+	if len(excluded) == 0 {
+		return occurrences
+	}
+	out := make([]algorithm.Occurrence, 0, len(occurrences))
+	for _, occurrence := range occurrences {
+		if excluded[occurrence.AlgorithmID] {
+			continue
+		}
+		out = append(out, occurrence)
+	}
+	return out
 }
 
 func buildSource(root, rev, diff string, all bool) (source.Source, error) {
@@ -361,18 +461,6 @@ func parseDiff(value string) (string, string, bool, error) {
 	return "", "", false, fmt.Errorf("invalid --diff %q (want base...head)", value)
 }
 
-func parseFailOn(value string) (*check.Severity, error) {
-	value = strings.ToLower(strings.TrimSpace(value))
-	if value == "none" || value == "" {
-		return nil, nil
-	}
-	severity, err := check.ParseSeverity(value)
-	if err != nil {
-		return nil, fmt.Errorf("invalid --fail-on: %w", err)
-	}
-	return &severity, nil
-}
-
 func splitList(value string) []string {
 	var out []string
 	for _, part := range strings.Split(value, ",") {
@@ -401,9 +489,10 @@ func fileExists(path string) bool {
 
 func normalizeScanArgs(args []string) []string {
 	boolFlags := map[string]bool{
-		"all":  true,
-		"help": true,
-		"h":    true,
+		"all":              true,
+		"include-declared": true,
+		"help":             true,
+		"h":                true,
 	}
 	var flags, positional []string
 	for i := 0; i < len(args); i++ {
@@ -419,9 +508,9 @@ func normalizeScanArgs(args []string) []string {
 			if idx := strings.IndexByte(name, '='); idx >= 0 {
 				name = name[:idx]
 			}
-			if !boolFlags[name] && !strings.Contains(arg, "=") && i+1 < len(args) {
+			if !boolFlags[name] && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				flags = append(flags, args[i+1])
 				i++
-				flags = append(flags, args[i])
 			}
 			continue
 		}

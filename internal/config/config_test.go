@@ -9,16 +9,13 @@ import (
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rodelacheck.yaml")
-	content := `profile: cnsa2
-checks:
-  - ssh.version_old
-exclude:
-  - deps.go_old
-fail_on: critical
+	content := `profile: nist
+fail_on: classical
+include_declared: true
 ignore:
   - vendor/**
-severity_overrides:
-  deps.go_old: critical
+exclude_algorithms:
+  - sha-1
 `
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -27,15 +24,8 @@ severity_overrides:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Profile != "cnsa2" || cfg.FailOn != "critical" {
+	if cfg.Profile != "nist" || cfg.FailOn != "classical" || !cfg.IncludeDeclared || len(cfg.ExcludeAlgorithms) != 1 {
 		t.Fatalf("unexpected config: %+v", cfg)
-	}
-	overrides, err := cfg.ParsedSeverityOverrides()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if overrides["deps.go_old"] != "critical" {
-		t.Fatalf("severity override not parsed: %+v", overrides)
 	}
 }
 

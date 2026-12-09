@@ -9,21 +9,26 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/check"
+	"github.com/rodela-ai/rodelacheck/internal/extract"
 	"github.com/rodela-ai/rodelacheck/internal/source"
 )
 
 type Options struct {
-	Source            source.Source
-	Checks            []check.Check
-	Ignore            []string
-	SeverityOverrides map[string]check.Severity
-	Workers           int
-	MaxFileSize       int64
+	Source          source.Source
+	Catalog         *algorithm.Catalog
+	Patterns        *algorithm.PatternSet
+	Ignore          []string
+	IncludeDeclared bool
+	Workers         int
+	MaxFileSize     int64
 }
 
 type Result struct {
-	Findings     []check.Finding
+	Occurrences  []algorithm.Occurrence
+	Verdict      algorithm.Verdict
+	Coverage     algorithm.Coverage
 	FilesListed  int
 	FilesScanned int
 	FilesSkipped int
@@ -31,23 +36,19 @@ type Result struct {
 	Warnings     []string
 }
 
-type scheduled struct {
-	check check.Check
-	meta  check.Metadata
-	globs *check.GlobSet
-}
-
 type job struct {
-	ref    source.FileRef
-	checks []*scheduled
+	ref  source.FileRef
+	kind algorithm.Kind
 }
 
 type workerResult struct {
-	findings []check.Finding
-	scanned  int
-	skipped  int
-	errors   []string
-	warnings []string
+	occurrences []algorithm.Occurrence
+	scanned     int
+	skipped     int
+	kind        algorithm.Kind
+	errors      []string
+	warnings    []string
+	notEval     string
 }
 
 const defaultMaxFileSize = 4 << 20
@@ -56,8 +57,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if opts.Source == nil {
 		return Result{}, fmt.Errorf("engine: no source")
 	}
-	if len(opts.Checks) == 0 {
-		return Result{}, fmt.Errorf("engine: no checks")
+	if opts.Catalog == nil {
+		return Result{}, fmt.Errorf("engine: no catalog")
+	}
+	if opts.Patterns == nil {
+		return Result{}, fmt.Errorf("engine: no patterns")
 	}
 	if opts.MaxFileSize <= 0 {
 		opts.MaxFileSize = defaultMaxFileSize
@@ -66,10 +70,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	scheduledChecks, err := buildSchedule(opts.Checks)
-	if err != nil {
-		return Result{}, err
-	}
+	extractor := extract.NewPatternExtractor(opts.Catalog, opts.Patterns)
 	refs, err := opts.Source.List(ctx)
 	if err != nil {
 		return Result{}, err
@@ -95,7 +96,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		go func() {
 			defer wg.Done()
 			for item := range jobs {
-				results <- runJob(ctx, opts, item)
+				results <- runJob(ctx, opts, extractor, item)
 			}
 		}()
 	}
@@ -109,13 +110,17 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 				atomic.AddInt64(&skipped, 1)
 				continue
 			}
-			applicable := applicableChecks(scheduledChecks, ref.Path)
-			if len(applicable) == 0 {
+			kind := extract.KindForPath(ref.Path)
+			if kind == "" {
+				atomic.AddInt64(&skipped, 1)
+				continue
+			}
+			if kind == algorithm.KindText && !opts.IncludeDeclared {
 				atomic.AddInt64(&skipped, 1)
 				continue
 			}
 			select {
-			case jobs <- job{ref: ref, checks: applicable}:
+			case jobs <- job{ref: ref, kind: kind}:
 			case <-ctx.Done():
 				return
 			}
@@ -126,48 +131,47 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		close(results)
 	}()
 
+	kinds := make(map[algorithm.Kind]bool)
+	notEvaluated := make(map[string]bool)
 	for worker := range results {
-		result.Findings = append(result.Findings, worker.findings...)
+		result.Occurrences = append(result.Occurrences, worker.occurrences...)
 		result.FilesScanned += worker.scanned
 		result.FilesSkipped += worker.skipped
 		result.Errors = append(result.Errors, worker.errors...)
 		result.Warnings = append(result.Warnings, worker.warnings...)
+		if worker.kind != "" {
+			kinds[worker.kind] = true
+		}
+		if worker.notEval != "" {
+			notEvaluated[worker.notEval] = true
+		}
 	}
 	result.FilesSkipped += int(atomic.LoadInt64(&skipped))
-	check.SortFindings(result.Findings)
+	algorithm.SortOccurrences(result.Occurrences)
+	result.Verdict = algorithm.Evaluate(result.Occurrences)
 	sort.Strings(result.Errors)
 	sort.Strings(result.Warnings)
+	result.Coverage = algorithm.Coverage{
+		FilesScanned: result.FilesScanned,
+		FilesSkipped: result.FilesSkipped,
+	}
+	for kind := range kinds {
+		result.Coverage.Kinds = append(result.Coverage.Kinds, string(kind))
+	}
+	sort.Strings(result.Coverage.Kinds)
+	for reason := range notEvaluated {
+		result.Coverage.NotEvaluated = append(result.Coverage.NotEvaluated, reason)
+	}
+	sort.Strings(result.Coverage.NotEvaluated)
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
 	return result, nil
 }
 
-func buildSchedule(checks []check.Check) ([]*scheduled, error) {
-	out := make([]*scheduled, 0, len(checks))
-	for _, c := range checks {
-		meta := c.Meta()
-		globs, err := check.NewGlobSet(meta.Globs)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", meta.ID, err)
-		}
-		out = append(out, &scheduled{check: c, meta: meta, globs: globs})
-	}
-	return out, nil
-}
-
-func applicableChecks(checks []*scheduled, path string) []*scheduled {
-	var out []*scheduled
-	for _, c := range checks {
-		if c.globs.Match(path) {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func runJob(ctx context.Context, opts Options, item job) workerResult {
+func runJob(ctx context.Context, opts Options, extractor *extract.PatternExtractor, item job) workerResult {
 	var out workerResult
+	out.kind = item.kind
 	if err := ctx.Err(); err != nil {
 		return out
 	}
@@ -186,27 +190,18 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 		out.warnings = append(out.warnings, fmt.Sprintf("%s: file larger than %d bytes, skipped", item.ref.Path, opts.MaxFileSize))
 		return out
 	}
-	out.scanned++
-	binary := isBinary(data)
-	for _, scheduled := range item.checks {
-		if err := ctx.Err(); err != nil {
-			return out
-		}
-		if binary && scheduled.meta.Family != "pki" {
-			continue
-		}
-		findings, err := scheduled.check.Run(ctx, check.Input{Path: item.ref.Path, Content: data})
-		if err != nil {
-			out.errors = append(out.errors, fmt.Sprintf("%s: %s: %v", item.ref.Path, scheduled.meta.ID, err))
-			continue
-		}
-		for _, finding := range findings {
-			if override, ok := opts.SeverityOverrides[finding.CheckID]; ok {
-				finding.Severity = override
-			}
-			out.findings = append(out.findings, finding)
-		}
+	if isBinary(data) {
+		out.skipped++
+		out.notEval = "binary files"
+		return out
 	}
+	out.scanned++
+	occurrences, err := extractor.Extract(ctx, extract.Input{Path: item.ref.Path, Content: data, Kind: item.kind})
+	if err != nil {
+		out.errors = append(out.errors, fmt.Sprintf("%s: %v", item.ref.Path, err))
+		return out
+	}
+	out.occurrences = occurrences
 	return out
 }
 

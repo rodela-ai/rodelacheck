@@ -6,56 +6,60 @@ import (
 	"io"
 	"sort"
 
-	"github.com/rodela-ai/rodelacheck/internal/check"
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/engine"
 )
 
-const SchemaVersion = "1"
+const SchemaVersion = "2"
 
 type Report struct {
-	SchemaVersion string           `json:"schema_version"`
-	Tool          string           `json:"tool"`
-	Version       string           `json:"version"`
-	Profile       string           `json:"profile,omitempty"`
-	Root          string           `json:"root,omitempty"`
-	Findings      []check.Finding  `json:"findings"`
-	Summary       Summary          `json:"summary"`
-	Errors        []string         `json:"errors,omitempty"`
-	Warnings      []string         `json:"warnings,omitempty"`
-	Rules         []check.Metadata `json:"-"`
-}
-
-type Summary struct {
-	FilesListed  int            `json:"files_listed"`
-	FilesScanned int            `json:"files_scanned"`
-	FilesSkipped int            `json:"files_skipped"`
-	Findings     int            `json:"findings"`
-	BySeverity   map[string]int `json:"by_severity"`
-	Baselined    int            `json:"baselined,omitempty"`
+	SchemaVersion string                 `json:"schema_version"`
+	Tool          string                 `json:"tool"`
+	Version       string                 `json:"version"`
+	Profile       string                 `json:"profile,omitempty"`
+	Root          string                 `json:"root,omitempty"`
+	Level         int                    `json:"level"`
+	Known         bool                   `json:"known"`
+	FilesListed   int                    `json:"files_listed"`
+	Inventory     []algorithm.Algorithm  `json:"inventory"`
+	Occurrences   []algorithm.Occurrence `json:"occurrences"`
+	ByStatus      map[string]int         `json:"by_status"`
+	Coverage      algorithm.Coverage     `json:"coverage"`
+	Baselined     int                    `json:"baselined,omitempty"`
+	Errors        []string               `json:"errors,omitempty"`
+	Warnings      []string               `json:"warnings,omitempty"`
 }
 
 func New(result engine.Result, profile, root, toolVersion string) Report {
-	findings := result.Findings
-	if findings == nil {
-		findings = []check.Finding{}
+	occurrences := result.Occurrences
+	if occurrences == nil {
+		occurrences = []algorithm.Occurrence{}
 	}
-	summary := Summary{
-		FilesListed:  result.FilesListed,
-		FilesScanned: result.FilesScanned,
-		FilesSkipped: result.FilesSkipped,
-		Findings:     len(findings),
-		BySeverity:   map[string]int{},
+	byID := make(map[string]algorithm.Algorithm)
+	for _, occurrence := range occurrences {
+		if _, exists := byID[occurrence.AlgorithmID]; exists {
+			continue
+		}
+		byID[occurrence.AlgorithmID] = algorithm.Algorithm{
+			ID:         occurrence.AlgorithmID,
+			Name:       occurrence.AlgorithmName,
+			Family:     occurrence.Family,
+			Status:     occurrence.Status,
+			Standards:  []string{occurrence.Standard},
+			References: append([]string(nil), occurrence.References...),
+		}
 	}
-	for _, finding := range findings {
-		summary.BySeverity[string(finding.Severity)]++
+	inventory := make([]algorithm.Algorithm, 0, len(byID))
+	for _, algorithmInfo := range byID {
+		if len(algorithmInfo.Standards) == 1 && algorithmInfo.Standards[0] == "" {
+			algorithmInfo.Standards = nil
+		}
+		inventory = append(inventory, algorithmInfo)
 	}
-	errors := result.Errors
-	if errors == nil {
-		errors = []string{}
-	}
-	warnings := result.Warnings
-	if warnings == nil {
-		warnings = []string{}
+	sort.Slice(inventory, func(i, j int) bool { return inventory[i].ID < inventory[j].ID })
+	byStatus := make(map[string]int)
+	for _, occurrence := range occurrences {
+		byStatus[string(occurrence.Status)]++
 	}
 	return Report{
 		SchemaVersion: SchemaVersion,
@@ -63,10 +67,15 @@ func New(result engine.Result, profile, root, toolVersion string) Report {
 		Version:       toolVersion,
 		Profile:       profile,
 		Root:          root,
-		Findings:      findings,
-		Summary:       summary,
-		Errors:        errors,
-		Warnings:      warnings,
+		Level:         result.Verdict.Level,
+		Known:         result.Verdict.Known,
+		FilesListed:   result.FilesListed,
+		Inventory:     inventory,
+		Occurrences:   occurrences,
+		ByStatus:      byStatus,
+		Coverage:      result.Coverage,
+		Errors:        result.Errors,
+		Warnings:      result.Warnings,
 	}
 }
 
@@ -78,70 +87,58 @@ func WriteJSON(w io.Writer, report Report) error {
 }
 
 func WriteText(w io.Writer, report Report) error {
-	for _, finding := range report.Findings {
-		location := finding.Path
-		if finding.Line > 0 {
-			location = fmt.Sprintf("%s:%d", location, finding.Line)
-			if finding.Column > 0 {
-				location = fmt.Sprintf("%s:%d", location, finding.Column)
-			}
-		}
-		label := finding.Message
-		if finding.Title != "" && finding.Title != finding.Message {
-			label = fmt.Sprintf("%s: %s", finding.Title, finding.Message)
-		}
-		if _, err := fmt.Fprintf(w, "%s: %s [%s] %s\n", location, finding.Severity, finding.CheckID, label); err != nil {
-			return err
-		}
-		if finding.Evidence != "" {
-			if _, err := fmt.Fprintf(w, "  evidence: %s\n", finding.Evidence); err != nil {
-				return err
-			}
-		}
-	}
-	if _, err := fmt.Fprintf(w, "\n%d findings in %d files scanned (%d listed, %d skipped)\n",
-		report.Summary.Findings, report.Summary.FilesScanned, report.Summary.FilesListed, report.Summary.FilesSkipped); err != nil {
+	if _, err := fmt.Fprintf(w, "Post-quantum readiness: level %d (%s)\n", report.Level, knownLabel(report.Known)); err != nil {
 		return err
 	}
-	severities := make([]string, 0, len(report.Summary.BySeverity))
-	for severity := range report.Summary.BySeverity {
-		severities = append(severities, severity)
-	}
-	sort.Strings(severities)
-	for _, severity := range severities {
-		if _, err := fmt.Fprintf(w, "  %s: %d\n", severity, report.Summary.BySeverity[severity]); err != nil {
+	if report.Profile != "" {
+		if _, err := fmt.Fprintf(w, "Profile: %s\n", report.Profile); err != nil {
 			return err
 		}
 	}
-	if report.Summary.Baselined > 0 {
-		if _, err := fmt.Fprintf(w, "  baselined: %d\n", report.Summary.Baselined); err != nil {
+	if _, err := fmt.Fprintf(w, "Files: %d listed, %d scanned, %d skipped\n", report.FilesListed, report.Coverage.FilesScanned, report.Coverage.FilesSkipped); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "Occurrences: %d\n", len(report.Occurrences)); err != nil {
+		return err
+	}
+	if report.Baselined > 0 {
+		if _, err := fmt.Fprintf(w, "Baselined: %d\n", report.Baselined); err != nil {
 			return err
 		}
 	}
-	if len(report.Findings) > 0 {
-		counts := make(map[string]int, len(report.Findings))
-		for _, finding := range report.Findings {
-			counts[finding.CheckID]++
+	statuses := sortedStatuses(report.ByStatus)
+	for _, status := range statuses {
+		if _, err := fmt.Fprintf(w, "  %s: %d\n", status, report.ByStatus[status]); err != nil {
+			return err
 		}
-		ids := make([]string, 0, len(counts))
-		for id := range counts {
-			ids = append(ids, id)
-		}
-		sort.Slice(ids, func(i, j int) bool {
-			if counts[ids[i]] == counts[ids[j]] {
-				return ids[i] < ids[j]
+	}
+	for _, occurrence := range report.Occurrences {
+		location := occurrence.Path
+		if occurrence.Line > 0 {
+			location = fmt.Sprintf("%s:%d", location, occurrence.Line)
+			if occurrence.Column > 0 {
+				location = fmt.Sprintf("%s:%d", location, occurrence.Column)
 			}
-			return counts[ids[i]] > counts[ids[j]]
-		})
-		if _, err := fmt.Fprintf(w, "\nFindings by check:\n"); err != nil {
+		}
+		if _, err := fmt.Fprintf(w, "\n%s: %s [%s] %s\n", location, occurrence.Status, occurrence.AlgorithmID, occurrence.Message); err != nil {
 			return err
 		}
-		for _, id := range ids {
-			if _, err := fmt.Fprintf(w, "  %s: %d\n", id, counts[id]); err != nil {
+		if occurrence.Evidence != "" {
+			if _, err := fmt.Fprintf(w, "  evidence: %s\n", occurrence.Evidence); err != nil {
 				return err
 			}
 		}
-		if _, err := fmt.Fprintf(w, "\nRun \"rodelacheck checks explain <id>\" for description and remediation.\n"); err != nil {
+		if _, err := fmt.Fprintf(w, "  confidence: %s (%s)\n", occurrence.Confidence, occurrence.EvidenceKind); err != nil {
+			return err
+		}
+	}
+	if len(report.Coverage.Kinds) > 0 {
+		if _, err := fmt.Fprintf(w, "\nEvaluated kinds: %v\n", report.Coverage.Kinds); err != nil {
+			return err
+		}
+	}
+	for _, reason := range report.Coverage.NotEvaluated {
+		if _, err := fmt.Fprintf(w, "Not evaluated: %s\n", reason); err != nil {
 			return err
 		}
 	}
@@ -156,4 +153,20 @@ func WriteText(w io.Writer, report Report) error {
 		}
 	}
 	return nil
+}
+
+func knownLabel(known bool) string {
+	if known {
+		return "evaluated"
+	}
+	return "unknown"
+}
+
+func sortedStatuses(byStatus map[string]int) []string {
+	statuses := make([]string, 0, len(byStatus))
+	for status := range byStatus {
+		statuses = append(statuses, status)
+	}
+	sort.Strings(statuses)
+	return statuses
 }

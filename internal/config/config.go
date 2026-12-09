@@ -7,17 +7,14 @@ import (
 	"os"
 
 	"gopkg.in/yaml.v3"
-
-	"github.com/rodela-ai/rodelacheck/internal/check"
 )
 
 type Config struct {
-	Profile           string            `yaml:"profile"`
-	Checks            []string          `yaml:"checks"`
-	Exclude           []string          `yaml:"exclude"`
-	FailOn            string            `yaml:"fail_on"`
-	Ignore            []string          `yaml:"ignore"`
-	SeverityOverrides map[string]string `yaml:"severity_overrides"`
+	Profile           string   `yaml:"profile"`
+	FailOn            string   `yaml:"fail_on"`
+	Ignore            []string `yaml:"ignore"`
+	IncludeDeclared   bool     `yaml:"include_declared"`
+	ExcludeAlgorithms []string `yaml:"exclude_algorithms"`
 }
 
 func Load(path string) (Config, error) {
@@ -40,19 +37,4 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return cfg, nil
-}
-
-func (c Config) ParsedSeverityOverrides() (map[string]check.Severity, error) {
-	if len(c.SeverityOverrides) == 0 {
-		return nil, nil
-	}
-	out := make(map[string]check.Severity, len(c.SeverityOverrides))
-	for id, raw := range c.SeverityOverrides {
-		severity, err := check.ParseSeverity(raw)
-		if err != nil {
-			return nil, fmt.Errorf("severity_overrides[%s]: %w", id, err)
-		}
-		out[id] = severity
-	}
-	return out, nil
 }

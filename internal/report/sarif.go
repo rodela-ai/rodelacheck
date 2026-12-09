@@ -5,7 +5,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/rodela-ai/rodelacheck/internal/check"
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 )
 
 const sarifSchema = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -38,8 +38,6 @@ type sarifRule struct {
 	ShortDescription     sarifText       `json:"shortDescription"`
 	FullDescription      *sarifText      `json:"fullDescription,omitempty"`
 	DefaultConfiguration sarifRuleConfig `json:"defaultConfiguration"`
-	Help                 *sarifText      `json:"help,omitempty"`
-	HelpURI              string          `json:"helpUri,omitempty"`
 	Properties           map[string]any  `json:"properties,omitempty"`
 }
 
@@ -78,112 +76,93 @@ type sarifText struct {
 }
 
 func WriteSARIF(w io.Writer, report Report) error {
-	rules := report.Rules
-	if len(rules) == 0 {
-		seen := map[string]bool{}
-		for _, finding := range report.Findings {
-			if seen[finding.CheckID] {
-				continue
-			}
-			seen[finding.CheckID] = true
-			rules = append(rules, check.Metadata{
-				ID:       finding.CheckID,
-				Title:    finding.Title,
-				Severity: finding.Severity,
-			})
-		}
-	}
-	sort.Slice(rules, func(i, j int) bool { return rules[i].ID < rules[j].ID })
-	ruleIndex := make(map[string]int, len(rules))
-	sarifRules := make([]sarifRule, 0, len(rules))
-	for i, rule := range rules {
-		ruleIndex[rule.ID] = i
-		item := sarifRule{
-			ID:               rule.ID,
-			Name:             rule.ID,
-			ShortDescription: sarifText{Text: rule.Title},
-			DefaultConfiguration: sarifRuleConfig{
-				Level: sarifLevel(rule.Severity),
-			},
+	inventory := append([]algorithm.Algorithm(nil), report.Inventory...)
+	sort.Slice(inventory, func(i, j int) bool { return inventory[i].ID < inventory[j].ID })
+	ruleIndex := make(map[string]int, len(inventory))
+	rules := make([]sarifRule, 0, len(inventory))
+	for i, algorithmInfo := range inventory {
+		ruleIndex[algorithmInfo.ID] = i
+		description := algorithmInfo.Name + " (" + string(algorithmInfo.Status) + ")"
+		rules = append(rules, sarifRule{
+			ID:                   "algorithm." + algorithmInfo.ID,
+			Name:                 algorithmInfo.Name,
+			ShortDescription:     sarifText{Text: description},
+			DefaultConfiguration: sarifRuleConfig{Level: sarifLevel(algorithmInfo.Status)},
 			Properties: map[string]any{
-				"severity": rule.Severity,
-				"family":   rule.Family,
+				"algorithm": algorithmInfo.ID,
+				"family":    algorithmInfo.Family,
+				"status":    algorithmInfo.Status,
 			},
-		}
-		if rule.Description != "" {
-			item.FullDescription = &sarifText{Text: rule.Description}
-		}
-		if rule.Remediation != "" {
-			item.Help = &sarifText{Text: rule.Remediation}
-		}
-		if len(rule.References) > 0 {
-			item.HelpURI = rule.References[0]
-		}
-		if len(rule.Tags) > 0 {
-			item.Properties["tags"] = rule.Tags
-		}
-		if len(rule.Profiles) > 0 {
-			item.Properties["profiles"] = rule.Profiles
-		}
-		sarifRules = append(sarifRules, item)
+		})
 	}
-
-	results := make([]sarifResult, 0, len(report.Findings))
-	for _, finding := range report.Findings {
-		message := finding.Message
-		if finding.Evidence != "" {
-			message += " (evidence: " + finding.Evidence + ")"
-		}
-		item := sarifResult{
-			RuleID:  finding.CheckID,
-			Level:   sarifLevel(finding.Severity),
-			Message: sarifText{Text: message},
+	results := make([]sarifResult, 0, len(report.Occurrences))
+	for _, occurrence := range report.Occurrences {
+		result := sarifResult{
+			RuleID:  "algorithm." + occurrence.AlgorithmID,
+			Level:   sarifLevel(occurrence.Status),
+			Message: sarifText{Text: occurrence.AlgorithmName + ": " + occurrence.Message},
 			Properties: map[string]any{
-				"severity":   finding.Severity,
-				"confidence": finding.Confidence,
+				"algorithm":     occurrence.AlgorithmID,
+				"family":        occurrence.Family,
+				"status":        occurrence.Status,
+				"confidence":    occurrence.Confidence,
+				"evidence_kind": occurrence.EvidenceKind,
+				"context":       occurrence.Context,
 			},
 		}
-		if finding.Path != "" {
+		if occurrence.Path != "" {
 			location := sarifLocation{
 				PhysicalLocation: sarifPhysicalLocation{
-					ArtifactLocation: sarifArtifactLocation{URI: finding.Path},
+					ArtifactLocation: sarifArtifactLocation{URI: occurrence.Path},
 				},
 			}
-			if finding.Line > 0 {
-				region := &sarifRegion{StartLine: finding.Line}
-				if finding.Column > 0 {
-					region.StartColumn = finding.Column
+			if occurrence.Line > 0 {
+				region := &sarifRegion{StartLine: occurrence.Line}
+				if occurrence.Column > 0 {
+					region.StartColumn = occurrence.Column
 				}
 				location.PhysicalLocation.Region = region
 			}
-			item.Locations = []sarifLocation{location}
+			result.Locations = []sarifLocation{location}
 		}
-		results = append(results, item)
+		if _, ok := ruleIndex[occurrence.AlgorithmID]; !ok {
+			ruleIndex[occurrence.AlgorithmID] = len(rules)
+			rules = append(rules, sarifRule{
+				ID:                   "algorithm." + occurrence.AlgorithmID,
+				Name:                 occurrence.AlgorithmName,
+				ShortDescription:     sarifText{Text: occurrence.AlgorithmName + " (" + string(occurrence.Status) + ")"},
+				DefaultConfiguration: sarifRuleConfig{Level: sarifLevel(occurrence.Status)},
+				Properties: map[string]any{
+					"algorithm": occurrence.AlgorithmID,
+					"family":    occurrence.Family,
+					"status":    occurrence.Status,
+				},
+			})
+		}
+		results = append(results, result)
 	}
-
-	log := sarifLog{
+	run := sarifRun{
+		Tool: sarifTool{Driver: sarifDriver{
+			Name:           "rodelacheck",
+			Version:        report.Version,
+			InformationURI: "https://github.com/rodela-ai/rodelacheck",
+			Rules:          rules,
+		}},
+		Results: results,
+	}
+	return json.NewEncoder(w).Encode(sarifLog{
 		Schema:  sarifSchema,
 		Version: "2.1.0",
-		Runs: []sarifRun{{
-			Tool: sarifTool{Driver: sarifDriver{
-				Name:    "rodelacheck",
-				Version: report.Version,
-				Rules:   sarifRules,
-			}},
-			Results: results,
-		}},
-	}
-	encoder := json.NewEncoder(w)
-	encoder.SetIndent("", "  ")
-	encoder.SetEscapeHTML(false)
-	return encoder.Encode(log)
+		Runs:    []sarifRun{run},
+	})
 }
 
-func sarifLevel(severity check.Severity) string {
-	switch severity {
-	case check.SeverityCritical, check.SeverityHigh:
+func sarifLevel(status algorithm.Status) string {
+	switch status {
+	case algorithm.StatusQuantumBroken, algorithm.StatusClassicallyBroken,
+		algorithm.StatusClassical, algorithm.StatusDeprecated:
 		return "error"
-	case check.SeverityMedium:
+	case algorithm.StatusWeakened:
 		return "warning"
 	default:
 		return "note"

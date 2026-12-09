@@ -1,8 +1,7 @@
 profile: nist
-fail_on: high
+fail_on: classical
+include_declared: false
 ignore:
-  - internal/checks/**
-  - research/**
-  - "**/*_test.go"
-  - .github/**
-  - packaging/**
+  - .opencode/**
+  - dist/**
+  - bin/**

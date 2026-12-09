@@ -1,6 +1,6 @@
 # Chocolatey: phase 2
 
-Chocolatey is not published in v0.1.1. Windows is covered by the release zip and the `rodelacheck.exe` binary, which is tested in CI. Phase 2 adds the `rodelacheck` package to community.chocolatey.org.
+Chocolatey is not published in v0.2.0. Windows is covered by the release zip and the `rodelacheck.exe` binary, which is tested in CI. Phase 2 adds the `rodelacheck` package to community.chocolatey.org.
 
 ## Why it is deferred
 
@@ -36,7 +36,7 @@ packaging/chocolatey/
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>rodelacheck</id>
-    <version>0.1.1</version>
+    <version>0.2.0</version>
     <title>Rodela Check</title>
     <authors>RODELA.AI</authors>
     <projectUrl>https://github.com/rodela-ai/rodelacheck</projectUrl>
@@ -55,7 +55,7 @@ packaging/chocolatey/
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$version = '0.1.1'
+$version = '0.2.0'
 $url = "https://github.com/rodela-ai/rodelacheck/releases/download/v$version/rodelacheck_${version}_windows_amd64.zip"
 $checksum = 'REPLACE_WITH_SHA256'
 Install-ChocolateyZipPackage -PackageName 'rodelacheck' -Url $url -UnzipLocation $toolsDir -Checksum $checksum -ChecksumType 'sha256'
@@ -67,7 +67,7 @@ The checksum comes from `rodelacheck_<version>_checksums.txt`. Do not use `SKIP`
 
 ```powershell
 choco pack packaging/chocolatey/rodelacheck.nuspec
-choco push rodelacheck.0.1.1.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+choco push rodelacheck.0.2.0.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
 ```
 
 ## Verification
@@ -75,7 +75,7 @@ choco push rodelacheck.0.1.1.nupkg --source https://push.chocolatey.org/ --api-k
 ```powershell
 choco install rodelacheck -y
 rodelacheck version
-rodelacheck scan . --format json --fail-on high
+rodelacheck scan . --format json --fail-on classical
 choco uninstall rodelacheck -y
 ```
 

@@ -6,13 +6,20 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rodela-ai/rodelacheck/internal/check"
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 )
 
-// WriteMarkdown writes a human-readable report grouped by check. It is meant
-// for a team triage document, not for machine ingestion.
 func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintln(w, "# Post-quantum readiness report"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "**Level:** %d (%s)\n\n", report.Level, knownLabel(report.Known)); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, "> Scanner evidence, not a certification. Review the coverage and the evidence before changing production systems."); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w); err != nil {
@@ -26,48 +33,35 @@ func WriteMarkdown(w io.Writer, report Report) error {
 			return err
 		}
 	}
-	if report.Root != "" {
-		if _, err := fmt.Fprintf(w, "- Root: `%s`\n", report.Root); err != nil {
+	if _, err := fmt.Fprintf(w, "- Files scanned: %d of %d listed (%d skipped)\n", report.Coverage.FilesScanned, report.FilesListed, report.Coverage.FilesSkipped); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "- Occurrences: %d\n", len(report.Occurrences)); err != nil {
+		return err
+	}
+	if report.Baselined > 0 {
+		if _, err := fmt.Fprintf(w, "- Baselined: %d\n", report.Baselined); err != nil {
 			return err
 		}
-	}
-	if _, err := fmt.Fprintf(w, "- Files scanned: %d of %d listed (%d skipped)\n", report.Summary.FilesScanned, report.Summary.FilesListed, report.Summary.FilesSkipped); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "- Findings: %d\n\n", report.Summary.Findings); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintln(w, "> Scanner evidence, not a certification. Review each item before changing production systems."); err != nil {
-		return err
 	}
 	if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
 
-	if _, err := fmt.Fprintln(w, "## Severity summary"); err != nil {
+	if _, err := fmt.Fprintln(w, "## Status summary"); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(w, "| Severity | Findings |"); err != nil {
+	if _, err := fmt.Fprintln(w, "| Status | Occurrences |"); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, "| --- | --- |"); err != nil {
 		return err
 	}
-	severities := make([]string, 0, len(report.Summary.BySeverity))
-	for severity := range report.Summary.BySeverity {
-		severities = append(severities, severity)
-	}
-	sort.Strings(severities)
-	for _, severity := range severities {
-		if _, err := fmt.Fprintf(w, "| %s | %d |\n", severity, report.Summary.BySeverity[severity]); err != nil {
-			return err
-		}
-	}
-	if report.Summary.Baselined > 0 {
-		if _, err := fmt.Fprintf(w, "\nBaselined findings: %d\n", report.Summary.Baselined); err != nil {
+	for _, status := range sortedStatuses(report.ByStatus) {
+		if _, err := fmt.Fprintf(w, "| %s | %d |\n", status, report.ByStatus[status]); err != nil {
 			return err
 		}
 	}
@@ -75,117 +69,98 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 
-	rules := make(map[string]check.Metadata, len(report.Rules))
-	for _, rule := range report.Rules {
-		rules[rule.ID] = rule
+	if _, err := fmt.Fprintln(w, "## Inventory"); err != nil {
+		return err
 	}
-	groups := make(map[string][]check.Finding)
-	for _, finding := range report.Findings {
-		groups[finding.CheckID] = append(groups[finding.CheckID], finding)
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
 	}
-	ids := make([]string, 0, len(groups))
-	for id := range groups {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool {
-		left, right := groups[ids[i]], groups[ids[j]]
-		leftSeverity := left[0].Severity
-		rightSeverity := right[0].Severity
-		if leftSeverity.Rank() != rightSeverity.Rank() {
-			return leftSeverity.Rank() > rightSeverity.Rank()
-		}
-		if len(left) != len(right) {
-			return len(left) > len(right)
-		}
-		return ids[i] < ids[j]
-	})
-
-	if len(ids) == 0 {
-		if _, err := fmt.Fprintln(w, "No findings."); err != nil {
+	if len(report.Inventory) == 0 {
+		if _, err := fmt.Fprintln(w, "No algorithms found in the evaluated artifacts."); err != nil {
 			return err
 		}
 	} else {
-		if _, err := fmt.Fprintln(w, "## Findings by check"); err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(w); err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(w, "| Check | Severity | Findings |"); err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(w, "| --- | --- | --- |"); err != nil {
-			return err
-		}
-		for _, id := range ids {
-			group := groups[id]
-			if _, err := fmt.Fprintf(w, "| `%s` | %s | %d |\n", id, group[0].Severity, len(group)); err != nil {
-				return err
-			}
-		}
-		if _, err := fmt.Fprintln(w); err != nil {
-			return err
-		}
-	}
-
-	for _, id := range ids {
-		group := groups[id]
-		rule, hasRule := rules[id]
-		title := rule.Title
-		if title == "" {
-			title = group[0].Title
-		}
-		severity := group[0].Severity
-		if severity == "" {
-			severity = rule.Severity
-		}
-		if _, err := fmt.Fprintf(w, "## `%s` (%s)\n\n", id, severity); err != nil {
-			return err
-		}
-		if title != "" {
-			if _, err := fmt.Fprintf(w, "**%s**\n\n", title); err != nil {
-				return err
-			}
-		}
-		if hasRule && rule.Description != "" {
-			if _, err := fmt.Fprintf(w, "%s\n\n", rule.Description); err != nil {
-				return err
-			}
-		}
-		if _, err := fmt.Fprintln(w, "| Location | Evidence | Message | Confidence |"); err != nil {
+		if _, err := fmt.Fprintln(w, "| Algorithm | Family | Status | Occurrences |"); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintln(w, "| --- | --- | --- | --- |"); err != nil {
 			return err
 		}
-		for _, finding := range group {
-			if _, err := fmt.Fprintf(w, "| %s | %s | %s | %s |\n",
-				markdownCell(location(finding)),
-				markdownCell(finding.Evidence),
-				markdownCell(finding.Message),
-				finding.Confidence,
-			); err != nil {
+		counts := make(map[string]int)
+		for _, occurrence := range report.Occurrences {
+			counts[occurrence.AlgorithmID]++
+		}
+		for _, algorithmInfo := range report.Inventory {
+			if _, err := fmt.Fprintf(w, "| `%s` | %s | %s | %d |\n", algorithmInfo.ID, algorithmInfo.Family, algorithmInfo.Status, counts[algorithmInfo.ID]); err != nil {
 				return err
 			}
 		}
-		if hasRule && rule.Remediation != "" {
-			if _, err := fmt.Fprintf(w, "\n**Remediation:** %s\n", rule.Remediation); err != nil {
-				return err
-			}
-		}
-		if hasRule && len(rule.References) > 0 {
-			if _, err := fmt.Fprintln(w, "\n**References:**"); err != nil {
-				return err
-			}
-			for _, reference := range rule.References {
-				if _, err := fmt.Fprintf(w, "- %s\n", reference); err != nil {
-					return err
-				}
-			}
+	}
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
+	}
+
+	groups := make(map[string][]algorithm.Occurrence)
+	for _, occurrence := range report.Occurrences {
+		groups[occurrence.AlgorithmID] = append(groups[occurrence.AlgorithmID], occurrence)
+	}
+	ids := make([]string, 0, len(groups))
+	for id := range groups {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	if len(ids) > 0 {
+		if _, err := fmt.Fprintln(w, "## Evidence"); err != nil {
+			return err
 		}
 		if _, err := fmt.Fprintln(w); err != nil {
 			return err
 		}
+		for _, id := range ids {
+			group := groups[id]
+			if _, err := fmt.Fprintf(w, "### `%s`\n\n", id); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintln(w, "| Location | Evidence | Status | Confidence | Evidence kind | Context |"); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintln(w, "| --- | --- | --- | --- | --- | --- |"); err != nil {
+				return err
+			}
+			for _, occurrence := range group {
+				if _, err := fmt.Fprintf(w, "| %s | %s | %s | %s | %s | %s |\n",
+					markdownCell(occurrenceLocation(occurrence)),
+					markdownCell(occurrence.Evidence),
+					occurrence.Status,
+					occurrence.Confidence,
+					occurrence.EvidenceKind,
+					markdownCell(occurrence.Context),
+				); err != nil {
+					return err
+				}
+			}
+			if _, err := fmt.Fprintln(w); err != nil {
+				return err
+			}
+		}
+	}
+
+	if _, err := fmt.Fprintln(w, "## Coverage"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "- Evaluated kinds: %s\n", strings.Join(report.Coverage.Kinds, ", ")); err != nil {
+		return err
+	}
+	for _, reason := range report.Coverage.NotEvaluated {
+		if _, err := fmt.Fprintf(w, "- Not evaluated: %s\n", reason); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintln(w); err != nil {
+		return err
 	}
 
 	if len(report.Warnings) > 0 {
@@ -216,24 +191,21 @@ func WriteMarkdown(w io.Writer, report Report) error {
 				return err
 			}
 		}
-		if _, err := fmt.Fprintln(w); err != nil {
-			return err
-		}
 	}
 	return nil
 }
 
-func location(finding check.Finding) string {
-	if finding.Path == "" {
+func occurrenceLocation(occurrence algorithm.Occurrence) string {
+	if occurrence.Path == "" {
 		return "-"
 	}
-	if finding.Line == 0 {
-		return finding.Path
+	if occurrence.Line == 0 {
+		return occurrence.Path
 	}
-	if finding.Column == 0 {
-		return fmt.Sprintf("%s:%d", finding.Path, finding.Line)
+	if occurrence.Column == 0 {
+		return fmt.Sprintf("%s:%d", occurrence.Path, occurrence.Line)
 	}
-	return fmt.Sprintf("%s:%d:%d", finding.Path, finding.Line, finding.Column)
+	return fmt.Sprintf("%s:%d:%d", occurrence.Path, occurrence.Line, occurrence.Column)
 }
 
 func markdownCell(value string) string {

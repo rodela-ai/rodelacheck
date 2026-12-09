@@ -1,0 +1,297 @@
+version: 1
+patterns:
+  - id: code.rsa
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(RSA|RsaPrivateKey|RsaPublicKey|rsa::|crypto/rsa|rsaEncryption)\b'
+    algorithm: rsa
+    context: code
+    confidence: high
+    message: "RSA usage in source code."
+
+  - id: code.ecdsa
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(ECDSA|Ecdsa|ecdsa::|ecdsa-sha2-nistp|ES256|ES384|ES512)\b'
+    algorithm: ecdsa
+    context: code
+    confidence: high
+    message: "ECDSA usage in source code."
+
+  - id: code.eddsa
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(Ed25519|Ed448|EdDSA|ed25519)\b'
+    algorithm: eddsa
+    context: code
+    confidence: high
+    message: "EdDSA usage in source code."
+
+  - id: code.x25519
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\bX25519\b'
+    algorithm: x25519
+    context: code
+    confidence: high
+    message: "X25519 usage in source code."
+
+  - id: code.x25519mlkem768
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\bX25519MLKEM768\b'
+    algorithm: x25519mlkem768
+    context: code
+    confidence: high
+    message: "Hybrid X25519MLKEM768 usage in source code."
+
+  - id: code.mlkem
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\bML[-_]?KEM(?:[-_]?\d+)?\b'
+    algorithm: ml-kem
+    context: code
+    confidence: high
+    message: "ML-KEM usage in source code."
+
+  - id: code.mldsa
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\bML[-_]?DSA(?:[-_]?\d+)?\b'
+    algorithm: ml-dsa
+    context: code
+    confidence: high
+    message: "ML-DSA usage in source code."
+
+  - id: code.slhdsa
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(SLH[-_]?DSA|SPHINCS\+?)\b'
+    algorithm: slh-dsa
+    context: code
+    confidence: high
+    message: "SLH-DSA usage in source code."
+
+  - id: code.sha1
+    artifact: code
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(SHA[-_]?1|sha1)\b'
+    algorithm: sha-1
+    context: code
+    confidence: medium
+    message: "SHA-1 usage in source code."
+
+  - id: code.sha256
+    artifact: code
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\b(SHA[-_]?256|sha256)\b'
+    algorithm: sha-256
+    context: code
+    confidence: medium
+    message: "SHA-256 usage in source code."
+
+  - id: config.tls10
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
+    regex: '(?im)^\s*(?:ssl_protocols|SSLProtocol)\b[^\n]*\bTLSv1(?:\.0)?(?:[\s;,]|$)'
+    algorithm: tls-1.0
+    context: config
+    confidence: high
+    message: "TLS 1.0 configuration."
+
+  - id: config.tls11
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
+    regex: '(?im)^\s*(?:ssl_protocols|SSLProtocol)\b[^\n]*\bTLSv1\.1\b'
+    algorithm: tls-1.1
+    context: config
+    confidence: high
+    message: "TLS 1.1 configuration."
+
+  - id: config.tls12
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
+    regex: '(?im)^\s*(?:ssl_protocols|SSLProtocol|MinVersion|min_version|MaxVersion|max_version)\b[^\n]*\bTLSv1\.2(?:[\s;,]|$)'
+    algorithm: tls-1.2
+    context: config
+    confidence: high
+    message: "TLS 1.2 configuration."
+
+  - id: config.tls13
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
+    regex: '(?im)^\s*(?:ssl_protocols|SSLProtocol|MinVersion|min_version|MaxVersion|max_version)\b[^\n]*\bTLSv1\.3(?:[\s;,]|$)'
+    algorithm: tls-1.3
+    context: config
+    confidence: high
+    message: "TLS 1.3 configuration."
+
+  - id: config.ssh.rsa
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
+    regex: '(?i)\bssh-rsa\b'
+    algorithm: rsa
+    context: config
+    confidence: high
+    message: "SSH RSA algorithm."
+
+  - id: config.ssh.ecdsa
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
+    regex: '(?i)\becdsa-sha2-nistp(?:256|384|521)\b'
+    algorithm: ecdsa
+    context: config
+    confidence: high
+    message: "SSH ECDSA algorithm."
+
+  - id: config.ssh.eddsa
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
+    regex: '(?i)\bssh-ed25519\b'
+    algorithm: eddsa
+    context: config
+    confidence: high
+    message: "SSH Ed25519 algorithm."
+
+  - id: config.ssh.mlkem
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*"]
+    regex: '(?i)\b(?:mlkem768x25519-sha256|sntrup761x25519-sha512)\b'
+    algorithm: x25519mlkem768
+    context: config
+    confidence: high
+    message: "SSH hybrid key exchange."
+
+  - id: config.tls.mlkem
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json"]
+    regex: '(?i)\bX25519MLKEM768\b'
+    algorithm: x25519mlkem768
+    context: config
+    confidence: high
+    message: "TLS hybrid group."
+
+  - id: config.tls.x25519
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json"]
+    regex: '(?i)\bX25519\b'
+    algorithm: x25519
+    context: config
+    confidence: high
+    message: "TLS X25519 group."
+
+  - id: gateway.jwt.rs256
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)"alg"\s*:\s*"RS(?:256|384|512)"'
+    algorithm: rsa
+    context: gateway
+    confidence: high
+    message: "JWT RSA signature algorithm."
+
+  - id: gateway.jwt.es256
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)"alg"\s*:\s*"ES(?:256|384|512)"'
+    algorithm: ecdsa
+    context: gateway
+    confidence: high
+    message: "JWT ECDSA signature algorithm."
+
+  - id: gateway.jwt.eddsa
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)"alg"\s*:\s*"EdDSA"'
+    algorithm: eddsa
+    context: gateway
+    confidence: high
+    message: "JWT EdDSA signature algorithm."
+
+  - id: gateway.jwt.mldsa
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)"alg"\s*:\s*"ML-DSA(?:-\d+)?"'
+    algorithm: ml-dsa
+    context: gateway
+    confidence: high
+    message: "JWT ML-DSA signature algorithm."
+
+  - id: gateway.tls.mlkem
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)\bX25519MLKEM768\b'
+    algorithm: x25519mlkem768
+    context: gateway
+    confidence: high
+    message: "Gateway TLS hybrid group."
+
+  - id: gateway.tls.x25519
+    artifact: gateway
+    globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
+    regex: '(?i)"X25519"'
+    algorithm: x25519
+    context: gateway
+    confidence: medium
+    message: "Gateway TLS X25519 group."
+
+  - id: text.rsa
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bRSA\b'
+    algorithm: rsa
+    context: declared
+    confidence: low
+    message: "RSA mentioned in text or prompt."
+
+  - id: text.ecdsa
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bECDSA\b'
+    algorithm: ecdsa
+    context: declared
+    confidence: low
+    message: "ECDSA mentioned in text or prompt."
+
+  - id: text.eddsa
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\b(Ed25519|EdDSA)\b'
+    algorithm: eddsa
+    context: declared
+    confidence: low
+    message: "EdDSA mentioned in text or prompt."
+
+  - id: text.mlkem
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bML[-_]?KEM\b'
+    algorithm: ml-kem
+    context: declared
+    confidence: low
+    message: "ML-KEM mentioned in text or prompt."
+
+  - id: text.mldsa
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bML[-_]?DSA\b'
+    algorithm: ml-dsa
+    context: declared
+    confidence: low
+    message: "ML-DSA mentioned in text or prompt."
+
+  - id: text.x25519mlkem768
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bX25519MLKEM768\b'
+    algorithm: x25519mlkem768
+    context: declared
+    confidence: low
+    message: "Hybrid key exchange mentioned in text or prompt."

@@ -6,64 +6,87 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rodela-ai/rodelacheck/internal/check"
+	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/engine"
 )
 
 func sampleReport() Report {
-	result := engine.Result{
-		Findings: []check.Finding{{
-			CheckID:    "transport.tls_legacy",
-			Title:      "TLS obsoleto",
-			Severity:   check.SeverityHigh,
-			Path:       "nginx.conf",
-			Line:       3,
-			Column:     5,
-			Message:    "TLS configuration allows obsolete versions.",
-			Evidence:   "ssl_protocols TLSv1;",
-			Confidence: check.ConfidenceHigh,
-		}},
-		FilesListed:  2,
-		FilesScanned: 1,
-		FilesSkipped: 1,
+	occurrence := algorithm.Occurrence{
+		AlgorithmID:   "rsa",
+		AlgorithmName: "RSA",
+		Family:        algorithm.FamilySignature,
+		Status:        algorithm.StatusQuantumBroken,
+		PatternID:     "code.rsa",
+		Path:          "main.go",
+		Line:          3,
+		Column:        10,
+		Evidence:      "rsa.GenerateKey",
+		Confidence:    "high",
+		Artifact:      algorithm.KindCode,
+		Context:       "code",
+		EvidenceKind:  algorithm.EvidenceDirect,
+		Message:       "RSA usage in source code.",
+		Standard:      "PKCS#1",
+		References:    []string{"https://example.com/rsa"},
 	}
-	rep := New(result, "nist", ".", "dev")
-	rep.Rules = []check.Metadata{{
-		ID:          "transport.tls_legacy",
-		Title:       "TLS obsoleto",
-		Description: "Description",
-		Severity:    check.SeverityHigh,
-		Confidence:  check.ConfidenceHigh,
-		Family:      "transport",
-		Profiles:    []string{"nist"},
-		Remediation: "Usar TLS 1.3.",
-		References:  []string{"https://example.com"},
-	}}
-	return rep
+	result := engine.Result{
+		Occurrences: []algorithm.Occurrence{occurrence},
+		Verdict:     algorithm.Evaluate([]algorithm.Occurrence{occurrence}),
+		FilesListed: 2,
+		Coverage: algorithm.Coverage{
+			FilesScanned: 1,
+			FilesSkipped: 1,
+			Kinds:        []string{"code"},
+		},
+	}
+	return New(result, "nist", ".", "dev")
 }
 
-func TestJSONIsDeterministic(t *testing.T) {
-	rep := sampleReport()
-	var a, b bytes.Buffer
-	if err := WriteJSON(&a, rep); err != nil {
+func TestJSONIncludesInventoryAndLevel(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteJSON(&buf, sampleReport()); err != nil {
 		t.Fatal(err)
-	}
-	if err := WriteJSON(&b, rep); err != nil {
-		t.Fatal(err)
-	}
-	if a.String() != b.String() {
-		t.Fatal("JSON output is not deterministic")
 	}
 	var decoded map[string]any
-	if err := json.Unmarshal(a.Bytes(), &decoded); err != nil {
+	if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded["tool"] != "rodelacheck" || decoded["schema_version"] != "1" {
+	if decoded["schema_version"] != "2" || decoded["level"].(float64) != 0 || decoded["known"] != true {
 		t.Fatalf("unexpected JSON: %v", decoded)
+	}
+	inventory, ok := decoded["inventory"].([]any)
+	if !ok || len(inventory) != 1 {
+		t.Fatalf("unexpected inventory: %v", decoded["inventory"])
 	}
 }
 
-func TestSARIF(t *testing.T) {
+func TestTextShowsLevelAndEvidence(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteText(&buf, sampleReport()); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{"Post-quantum readiness: level 0", "main.go:3:10", "quantum-broken", "rsa.GenerateKey", "Evaluated kinds"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("text output missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestMarkdownGroupsByAlgorithm(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteMarkdown(&buf, sampleReport()); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{"# Post-quantum readiness report", "## Inventory", "### `rsa`", "`main.go:3:10`", "## Coverage"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("markdown output missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestSARIFUsesAlgorithmRuleID(t *testing.T) {
 	var buf bytes.Buffer
 	if err := WriteSARIF(&buf, sampleReport()); err != nil {
 		t.Fatal(err)
@@ -90,68 +113,37 @@ func TestSARIF(t *testing.T) {
 	if decoded.Version != "2.1.0" || len(decoded.Runs) != 1 {
 		t.Fatalf("unexpected SARIF: %+v", decoded)
 	}
-	if len(decoded.Runs[0].Tool.Driver.Rules) != 1 || decoded.Runs[0].Tool.Driver.Rules[0].ID != "transport.tls_legacy" {
-		t.Fatalf("unexpected SARIF rules: %+v", decoded.Runs[0].Tool.Driver.Rules)
+	if decoded.Runs[0].Tool.Driver.Rules[0].ID != "algorithm.rsa" {
+		t.Fatalf("unexpected rule: %+v", decoded.Runs[0].Tool.Driver.Rules)
 	}
-	if len(decoded.Runs[0].Results) != 1 || decoded.Runs[0].Results[0].Level != "error" {
-		t.Fatalf("unexpected SARIF results: %+v", decoded.Runs[0].Results)
-	}
-}
-
-func TestSARIFOmitsZeroColumn(t *testing.T) {
-	rep := sampleReport()
-	rep.Findings[0].Column = 0
-	var buf bytes.Buffer
-	if err := WriteSARIF(&buf, rep); err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(buf.Bytes(), []byte(`"startColumn": 0`)) {
-		t.Fatalf("SARIF must not contain startColumn 0:\n%s", buf.String())
+	if decoded.Runs[0].Results[0].Level != "error" {
+		t.Fatalf("unexpected level: %+v", decoded.Runs[0].Results)
 	}
 }
 
-func TestMarkdown(t *testing.T) {
+func TestCBOMUsesCycloneDX17(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteMarkdown(&buf, sampleReport()); err != nil {
+	if err := WriteCBOM(&buf, sampleReport()); err != nil {
 		t.Fatal(err)
 	}
-	text := buf.String()
-	for _, want := range []string{
-		"# Post-quantum readiness report",
-		"## `transport.tls_legacy` (high)",
-		"| Location | Evidence | Message | Confidence |",
-		"`nginx.conf:3:5`",
-		"**Remediation:** Usar TLS 1.3.",
-		"https://example.com",
-	} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("markdown output missing %q:\n%s", want, text)
-		}
+	var decoded struct {
+		BOMFormat   string `json:"bomFormat"`
+		SpecVersion string `json:"specVersion"`
+		Components  []struct {
+			Type             string `json:"type"`
+			BOMRef           string `json:"bom-ref"`
+			CryptoProperties struct {
+				AssetType string `json:"assetType"`
+			} `json:"cryptoProperties"`
+		} `json:"components"`
 	}
-}
-
-func TestMarkdownUsesFindingSeverity(t *testing.T) {
-	rep := sampleReport()
-	rep.Findings[0].Severity = check.SeverityCritical
-	rep.Summary.BySeverity = map[string]int{"critical": 1}
-	var buf bytes.Buffer
-	if err := WriteMarkdown(&buf, rep); err != nil {
+	if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "## `transport.tls_legacy` (critical)") {
-		t.Fatalf("markdown header ignored finding severity:\n%s", buf.String())
+	if decoded.BOMFormat != "CycloneDX" || decoded.SpecVersion != "1.7" {
+		t.Fatalf("unexpected CBOM: %+v", decoded)
 	}
-}
-
-func TestText(t *testing.T) {
-	var buf bytes.Buffer
-	if err := WriteText(&buf, sampleReport()); err != nil {
-		t.Fatal(err)
-	}
-	text := buf.String()
-	for _, want := range []string{"nginx.conf:3:5", "transport.tls_legacy", "TLS obsoleto", "1 findings", "high: 1", "Findings by check:", "transport.tls_legacy: 1"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("text output missing %q:\n%s", want, text)
-		}
+	if len(decoded.Components) != 1 || decoded.Components[0].BOMRef != "algorithm:rsa" || decoded.Components[0].CryptoProperties.AssetType != "algorithm" {
+		t.Fatalf("unexpected components: %+v", decoded.Components)
 	}
 }
