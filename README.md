@@ -193,7 +193,7 @@ The directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. Det
 
 ## Git mode
 
-`rodelacheck scan .` reads versioned files and respects `.gitignore`. `--all` adds untracked files. `--rev` and `--diff` read Git objects without checkout. The scanner uses the `git` binary with a sanitized environment. It does not run hooks, filters, fsmonitor, or code from the scanned repository.
+`rodelacheck scan .` reads versioned files and respects `.gitignore`. `--all` adds untracked files. `--rev` and `--diff` read Git objects without checkout. In all three cases the report shows the revision and subject in the header, and each finding shows its file, line, and commit. The scanner uses the `git` binary with a sanitized environment. It does not run hooks, filters, fsmonitor, or code from the scanned repository.
 
 ## Verify a release
 

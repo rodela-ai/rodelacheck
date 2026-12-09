@@ -360,7 +360,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	result.Verdict = algorithm.Evaluate(result.Occurrences)
 
-	rep := report.New(result, profile, root, version.Version)
+	rep := report.New(result, profile, absRoot, version.Version)
 	rep.Baselined = hidden
 
 	var output io.Writer = stdout

@@ -86,7 +86,7 @@ func pdfHeader(pdf *fpdf.Fpdf, report Report, root string, translate func(string
 	}
 	if report.Commit != "" {
 		pdf.CellFormat(32, 5, translate("Commit"), "", 0, "L", false, 0, "")
-		pdf.CellFormat(0, 5, translate(shortCommit(report.Commit)+" "+report.CommitSubject), "", 1, "L", false, 0, "")
+		pdf.CellFormat(0, 5, translate(sanitizeText(shortCommit(report.Commit)+" "+report.CommitSubject)), "", 1, "L", false, 0, "")
 	}
 	pdf.SetTextColor(25, 75, 150)
 	pdf.CellFormat(32, 5, translate("Standard"), "", 0, "L", false, 0, "")
