@@ -322,3 +322,27 @@ func TestSafeNameRejectsWindowsNames(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyCatalogVersionMismatch(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
+	content, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content = []byte(strings.Replace(string(content), "catalog_version: 1", "catalog_version: 99", 1))
+	if err := os.WriteFile(manifestPath, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	broken, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(broken); err == nil {
+		t.Fatal("catalog version mismatch must fail")
+	}
+}
