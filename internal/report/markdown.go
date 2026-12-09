@@ -132,7 +132,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 			if _, err := fmt.Fprintf(w, "### [%s] %s (`%s`)\n\n", strings.ToUpper(string(info.Status)), sanitizeText(info.Name), sanitizeText(id)); err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(w, "**Why:** %s\n\n", statusExplanation(info.Status)); err != nil {
+			if _, err := fmt.Fprintf(w, "**Why:** %s\n\n", statusExplanation(info.Status, info.Family)); err != nil {
 				return err
 			}
 			if _, err := fmt.Fprintf(w, "**Guide:** [Status semantics](%s)\n\n", standardStatusReference(report)); err != nil {

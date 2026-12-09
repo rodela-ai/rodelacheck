@@ -93,8 +93,10 @@ func pdfHeader(pdf *fpdf.Fpdf, report Report, root string, translate func(string
 	pdf.CellFormat(32, 5, translate("Reference"), "", 0, "L", false, 0, "")
 	pdf.CellFormat(0, 5, translate(standardReference(report)), "", 1, "L", false, 0, standardReference(report))
 	pdf.SetTextColor(95, 108, 125)
-	pdf.CellFormat(32, 5, translate("Status guide"), "", 0, "L", false, 0, "")
-	pdf.CellFormat(0, 5, translate(standardStatusReference(report)), "", 1, "L", false, 0, standardStatusReference(report))
+	pdf.CellFormat(32, 5, translate("Status guide"), "", 1, "L", false, 0, "")
+	pdf.SetX(15)
+	pdf.SetFont("Helvetica", "", 7)
+	pdf.CellFormat(0, 4, translate(standardStatusReference(report)), "", 1, "L", false, 0, standardStatusReference(report))
 }
 
 func pdfSummary(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
@@ -180,7 +182,7 @@ func pdfFindings(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
 		pdf.CellFormat(0, 6, translate(fmt.Sprintf("[%s] %s  |  %d occurrence(s)", strings.ToUpper(string(algorithmInfo.Status)), algorithmInfo.Name, len(occurrences))), "", 1, "L", false, 0, "")
 		pdf.SetFont("Helvetica", "", 8)
 		pdf.SetTextColor(90, 102, 120)
-		pdf.MultiCell(0, 4, translate("Why: "+statusExplanation(algorithmInfo.Status)), "", "L", false)
+		pdf.MultiCell(0, 4, translate("Why: "+statusExplanation(algorithmInfo.Status, algorithmInfo.Family)), "", "L", false)
 		pdf.SetTextColor(25, 75, 150)
 		pdf.CellFormat(0, 4, translate("Guide: "+standardStatusReference(report)), "", 1, "L", false, 0, standardStatusReference(report))
 		for _, occurrence := range occurrences {

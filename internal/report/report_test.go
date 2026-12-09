@@ -177,6 +177,15 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 	}
 }
 
+func TestStatusExplanationUsesFamily(t *testing.T) {
+	if got := statusExplanation(algorithm.StatusClassical, algorithm.FamilyProtocol); !strings.Contains(got, "protocol") {
+		t.Fatalf("protocol explanation: %s", got)
+	}
+	if got := statusExplanation(algorithm.StatusClassical, algorithm.FamilyKeyExchange); !strings.Contains(got, "public-key") {
+		t.Fatalf("key exchange explanation: %s", got)
+	}
+}
+
 func TestTextColorOption(t *testing.T) {
 	var plain bytes.Buffer
 	if err := WriteText(&plain, sampleReport()); err != nil {
@@ -212,7 +221,7 @@ func TestWritePDF(t *testing.T) {
 
 func TestTextStripsTerminalControlCharacters(t *testing.T) {
 	rep := sampleReport()
-	rep.Occurrences[0].Path = "evil\x1b[31m.go"
+	rep.Occurrences[0].Path = "evil\x1b[31m.go\u200f"
 	rep.Occurrences[0].Evidence = "rsa\x1b[2J.GenerateKey"
 	var buf bytes.Buffer
 	if err := WriteText(&buf, rep); err != nil {

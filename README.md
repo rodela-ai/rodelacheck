@@ -38,7 +38,7 @@ rodelacheck version
 Download the `.deb` for your architecture from the [latest release](https://github.com/rodela-ai/rodelacheck/releases/latest), then install it:
 
 ```bash
-sudo dpkg -i rodelacheck_0.3.1_linux_amd64.deb
+sudo dpkg -i rodelacheck_0.3.2_linux_amd64.deb
 sudo apt-get -f install
 rodelacheck version
 ```
@@ -47,7 +47,7 @@ The signed APT repository is not published yet.
 
 ### Windows
 
-Download `rodelacheck_0.3.1_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.1_checksums.txt`, unzip it, and add the folder to `PATH`.
+Download `rodelacheck_0.3.2_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.2_checksums.txt`, unzip it, and add the folder to `PATH`.
 
 ## First scan
 
@@ -62,7 +62,7 @@ rodelacheck scan path/to/project
 rodelacheck scan --diff origin/main...HEAD
 
 # Scan a commit, tag, or branch without checkout
-rodelacheck scan --rev v0.3.1
+rodelacheck scan --rev v0.3.2
 ```
 
 The first scan needs the catalog:

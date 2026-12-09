@@ -15,7 +15,7 @@ func sanitizeText(value string) string {
 			return -1
 		}
 		// Bidirectional controls can spoof file names and evidence.
-		if r >= 0x202a && r <= 0x202e {
+		if r == 0x061c || r == 0x200e || r == 0x200f || (r >= 0x202a && r <= 0x202e) {
 			return -1
 		}
 		if r >= 0x2066 && r <= 0x2069 {

@@ -192,7 +192,7 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 		); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[WHY]"), statusExplanation(algorithmInfo.Status)); err != nil {
+		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[WHY]"), statusExplanation(algorithmInfo.Status, algorithmInfo.Family)); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[GUIDE]"), p.url(standardStatusReference(report))); err != nil {
@@ -273,23 +273,32 @@ func padRight(value string, width int) string {
 	return value + strings.Repeat(" ", width-len(value))
 }
 
-func statusExplanation(status algorithm.Status) string {
+func statusExplanation(status algorithm.Status, family algorithm.Family) string {
 	switch status {
 	case algorithm.StatusPQC:
 		return "Post-quantum algorithm. It counts only when it is actually used for the relevant operation."
 	case algorithm.StatusHybrid:
 		return "Classical plus post-quantum. It is transitional, not pure post-quantum."
 	case algorithm.StatusClassical:
+		if family == algorithm.FamilyProtocol {
+			return "Classical protocol version. A version number does not by itself negotiate post-quantum key exchange or signatures."
+		}
 		return "Classical public-key algorithm. Shor's algorithm breaks its underlying problem on a large quantum computer."
 	case algorithm.StatusQuantumBroken:
 		return "Quantum-broken public-key algorithm. It depends on factoring or discrete logarithms and is expected to fall to Shor."
 	case algorithm.StatusClassicallyBroken:
 		return "Broken by classical cryptanalysis. It is not post-quantum either."
 	case algorithm.StatusDeprecated:
+		if family == algorithm.FamilyProtocol {
+			return "Deprecated protocol version. It has no quantum resistance and should not be used."
+		}
 		return "Deprecated mechanism. It has no quantum resistance and should not be used."
 	case algorithm.StatusWeakened:
-		return "Weakened parameters. It offers less security than the normal construction and is not post-quantum."
+		return "Weakened parameters. It offers less security than the normal construction and is not sufficient for post-quantum readiness."
 	case algorithm.StatusAcceptable:
+		if family == algorithm.FamilyProtocol {
+			return "Acceptable protocol version for its own role, but it does not by itself provide post-quantum key establishment or signatures."
+		}
 		return "Acceptable primitive for its own role, but it does not by itself provide post-quantum key establishment or signatures."
 	case algorithm.StatusCandidate:
 		return "Candidate post-quantum algorithm. It does not raise a readiness level until its standard is final."
