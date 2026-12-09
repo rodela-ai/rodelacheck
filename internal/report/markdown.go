@@ -37,6 +37,11 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintf(w, "- Tool: `%s` %s\n", report.Tool, report.Version); err != nil {
 		return err
 	}
+	if report.Commit != "" {
+		if _, err := fmt.Fprintf(w, "- Commit: `%s` %s\n", sanitizeText(shortCommit(report.Commit)), markdownInline(report.CommitSubject)); err != nil {
+			return err
+		}
+	}
 	if report.Profile != "" {
 		if _, err := fmt.Fprintf(w, "- Profile: `%s`\n", markdownInline(report.Profile)); err != nil {
 			return err
@@ -138,15 +143,17 @@ func WriteMarkdown(w io.Writer, report Report) error {
 			if _, err := fmt.Fprintf(w, "**Guide:** [Status semantics](%s)\n\n", standardStatusReference(report)); err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintln(w, "| Location | Evidence | Status | Confidence | Evidence kind | Context |"); err != nil {
+			if _, err := fmt.Fprintln(w, "| File | Line | Commit | Evidence | Status | Confidence | Evidence kind | Context |"); err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintln(w, "| --- | --- | --- | --- | --- | --- |"); err != nil {
+			if _, err := fmt.Fprintln(w, "| --- | --- | --- | --- | --- | --- | --- | --- |"); err != nil {
 				return err
 			}
 			for _, occurrence := range group {
-				if _, err := fmt.Fprintf(w, "| %s | %s | %s | %s | %s | %s |\n",
-					markdownCell(occurrenceLocation(occurrence)),
+				if _, err := fmt.Fprintf(w, "| %s | %s | %s | %s | %s | %s | %s | %s |\n",
+					markdownCell(occurrencePath(occurrence)),
+					markdownCell(occurrenceLine(occurrence)),
+					markdownCell(shortCommit(occurrence.Commit)),
 					markdownCell(occurrence.Evidence),
 					strings.ToUpper(string(occurrence.Status)),
 					occurrence.Confidence,

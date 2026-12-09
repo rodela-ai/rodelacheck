@@ -70,7 +70,7 @@ func TestTextShowsLevelAndEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"RODELA CHECK", "[ LEVEL 0 ]", "[ EVALUATED ]", "main.go:3:10", "[QUANTUM-BROKEN]", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels", "RPRS-0.1.md#41-status-semantics", "WHY", "GUIDE"} {
+	for _, want := range []string{"RODELA CHECK", "[ LEVEL 0 ]", "[ EVALUATED ]", "FILE", "main.go", "LINE", "3:10", "[QUANTUM-BROKEN]", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels", "RPRS-0.1.md#41-status-semantics", "WHY", "GUIDE"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text output missing %q:\n%s", want, text)
 		}
@@ -83,7 +83,7 @@ func TestMarkdownGroupsByAlgorithm(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "**Status guide:**", "RPRS-0.1.md#41-status-semantics", "## Inventory", "### [QUANTUM-BROKEN] RSA (`rsa`)", "**Why:**", "**Guide:**", "`main.go:3:10`", "## Coverage"} {
+	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "**Status guide:**", "RPRS-0.1.md#41-status-semantics", "## Inventory", "### [QUANTUM-BROKEN] RSA (`rsa`)", "**Why:**", "**Guide:**", "| `main.go` | `3:10` |", "## Coverage"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("markdown output missing %q:\n%s", want, text)
 		}
@@ -174,6 +174,24 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 	}
 	if !foundReference || !foundStatus {
 		t.Fatalf("missing standard references: %+v", decoded.Metadata.Properties)
+	}
+}
+
+func TestTextShowsFileLineAndCommit(t *testing.T) {
+	rep := sampleReport()
+	rep.Commit = "0123456789abcdef0123456789abcdef01234567"
+	rep.CommitSubject = "scan the repository"
+	rep.Occurrences[0].Commit = rep.Commit
+	rep.Occurrences[0].CommitSubject = rep.CommitSubject
+	var buf bytes.Buffer
+	if err := WriteText(&buf, rep); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{"[COMMIT]", "0123456789ab", "FILE", "main.go", "LINE", "3:10", "EVIDENCE"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("text output missing %q:\n%s", want, text)
+		}
 	}
 }
 

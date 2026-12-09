@@ -26,14 +26,16 @@ type Options struct {
 }
 
 type Result struct {
-	Occurrences  []algorithm.Occurrence
-	Verdict      algorithm.Verdict
-	Coverage     algorithm.Coverage
-	FilesListed  int
-	FilesScanned int
-	FilesSkipped int
-	Errors       []string
-	Warnings     []string
+	Occurrences   []algorithm.Occurrence
+	Verdict       algorithm.Verdict
+	Coverage      algorithm.Coverage
+	FilesListed   int
+	FilesScanned  int
+	FilesSkipped  int
+	Errors        []string
+	Warnings      []string
+	Commit        string
+	CommitSubject string
 }
 
 type job struct {
@@ -76,6 +78,9 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	result := Result{FilesListed: len(refs)}
+	if revisioned, ok := opts.Source.(source.Revisioned); ok {
+		result.Commit, result.CommitSubject = revisioned.Revision()
+	}
 	workers := opts.Workers
 	if workers <= 0 {
 		workers = runtime.NumCPU()
@@ -148,6 +153,12 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	result.FilesSkipped += int(atomic.LoadInt64(&skipped))
 	algorithm.SortOccurrences(result.Occurrences)
+	if result.Commit != "" {
+		for i := range result.Occurrences {
+			result.Occurrences[i].Commit = result.Commit
+			result.Occurrences[i].CommitSubject = result.CommitSubject
+		}
+	}
 	result.Verdict = algorithm.Evaluate(result.Occurrences)
 	sort.Strings(result.Errors)
 	sort.Strings(result.Warnings)

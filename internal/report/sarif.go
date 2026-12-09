@@ -103,12 +103,14 @@ func WriteSARIF(w io.Writer, report Report) error {
 			Level:   sarifLevel(occurrence.Status),
 			Message: sarifText{Text: occurrence.AlgorithmName + ": " + occurrence.Message},
 			Properties: map[string]any{
-				"algorithm":     occurrence.AlgorithmID,
-				"family":        occurrence.Family,
-				"status":        occurrence.Status,
-				"confidence":    occurrence.Confidence,
-				"evidence_kind": occurrence.EvidenceKind,
-				"context":       occurrence.Context,
+				"algorithm":      occurrence.AlgorithmID,
+				"family":         occurrence.Family,
+				"status":         occurrence.Status,
+				"confidence":     occurrence.Confidence,
+				"evidence_kind":  occurrence.EvidenceKind,
+				"context":        occurrence.Context,
+				"commit":         occurrence.Commit,
+				"commit_subject": occurrence.CommitSubject,
 			},
 		}
 		if occurrence.Path != "" {
@@ -159,6 +161,8 @@ func WriteSARIF(w io.Writer, report Report) error {
 			"standard_reference": standard.Reference,
 			"levels_reference":   standard.LevelsReference,
 			"status_reference":   standard.StatusReference,
+			"commit":             report.Commit,
+			"commit_subject":     report.CommitSubject,
 		},
 	}
 	return json.NewEncoder(w).Encode(sarifLog{

@@ -72,6 +72,35 @@ func TestDirSourceSkipsNoiseDirectories(t *testing.T) {
 	}
 }
 
+func TestGitReportsRevisionAndSubject(t *testing.T) {
+	dir := initTestRepo(t)
+	writeTestFile(t, dir, "a.txt", "one\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "one")
+	writeTestFile(t, dir, "a.txt", "two\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "two")
+
+	worktree, err := NewGitWorktree(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit, subject := worktree.Revision()
+	if commit == "" || subject != "two" {
+		t.Fatalf("worktree revision: %q %q", commit, subject)
+	}
+	_ = worktree.Close()
+
+	rev, err := NewGitRev(dir, "HEAD~1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if commit, subject = rev.Revision(); commit == "" || subject != "one" {
+		t.Fatalf("rev revision: %q %q", commit, subject)
+	}
+	_ = rev.Close()
+}
+
 func TestGitWorktreeRespectsGitignore(t *testing.T) {
 	dir := initTestRepo(t)
 	writeTestFile(t, dir, ".gitignore", "ignored.txt\n")

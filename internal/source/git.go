@@ -20,6 +20,7 @@ type Git struct {
 	root     string
 	commit   string
 	worktree bool
+	subject  string
 	refs     []FileRef
 	batch    *batchReader
 	mu       sync.Mutex
@@ -62,7 +63,8 @@ func NewGitWorktree(root string, all bool) (*Git, error) {
 		refs = append(refs, FileRef{Path: rel, Size: info.Size()})
 	}
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Path < refs[j].Path })
-	return &Git{root: top, worktree: true, refs: refs}, nil
+	commit, subject := gitHead(top)
+	return &Git{root: top, commit: commit, worktree: true, subject: subject, refs: refs}, nil
 }
 
 func NewGitRev(root, rev string) (*Git, error) {
@@ -84,7 +86,7 @@ func NewGitRev(root, rev string) (*Git, error) {
 		return nil, err
 	}
 	refs := filterPrefix(parseLsTree(out), prefix)
-	return &Git{root: top, commit: commitID, refs: refs}, nil
+	return &Git{root: top, commit: commitID, subject: gitSubject(top, commitID), refs: refs}, nil
 }
 
 func NewGitDiff(root, base, head string, tripleDot bool) (*Git, error) {
@@ -139,7 +141,11 @@ func NewGitDiff(root, base, head string, tripleDot bool) (*Git, error) {
 		refs = append(refs, FileRef{Path: rel, Size: sizes[rel]})
 	}
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Path < refs[j].Path })
-	return &Git{root: top, commit: headCommit, refs: refs}, nil
+	return &Git{root: top, commit: headCommit, subject: gitSubject(top, headCommit), refs: refs}, nil
+}
+
+func (g *Git) Revision() (string, string) {
+	return g.commit, g.subject
 }
 
 func (g *Git) List(ctx context.Context) ([]FileRef, error) {
@@ -253,6 +259,23 @@ func (b *batchReader) Close() error {
 	b.closed = true
 	_ = b.stdin.Close()
 	return b.cmd.Wait()
+}
+
+func gitHead(root string) (string, string) {
+	out, err := gitOutput(root, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return "", ""
+	}
+	commit := strings.TrimSpace(string(out))
+	return commit, gitSubject(root, commit)
+}
+
+func gitSubject(root, commit string) string {
+	out, err := gitOutput(root, "log", "-1", "--format=%s", commit)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func gitToplevel(root string) (string, error) {

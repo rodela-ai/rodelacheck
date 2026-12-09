@@ -84,6 +84,10 @@ func pdfHeader(pdf *fpdf.Fpdf, report Report, root string, translate func(string
 		pdf.CellFormat(32, 5, translate("Profile"), "", 0, "L", false, 0, "")
 		pdf.CellFormat(0, 5, translate(report.Profile), "", 1, "L", false, 0, "")
 	}
+	if report.Commit != "" {
+		pdf.CellFormat(32, 5, translate("Commit"), "", 0, "L", false, 0, "")
+		pdf.CellFormat(0, 5, translate(shortCommit(report.Commit)+" "+report.CommitSubject), "", 1, "L", false, 0, "")
+	}
 	pdf.SetTextColor(25, 75, 150)
 	pdf.CellFormat(32, 5, translate("Standard"), "", 0, "L", false, 0, "")
 	standardURL := standardReference(report)
@@ -186,9 +190,21 @@ func pdfFindings(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
 		pdf.SetTextColor(25, 75, 150)
 		pdf.CellFormat(0, 4, translate("Guide: "+standardStatusReference(report)), "", 1, "L", false, 0, standardStatusReference(report))
 		for _, occurrence := range occurrences {
-			pdf.SetFont("Courier", "", 8)
+			pdf.SetFont("Helvetica", "B", 8)
 			pdf.SetTextColor(35, 50, 70)
-			pdf.MultiCell(0, 4, translate(sanitizeText(occurrenceLocation(occurrence))), "", "L", false)
+			pdf.CellFormat(18, 4, translate("File"), "", 0, "L", false, 0, "")
+			pdf.SetFont("Courier", "", 8)
+			pdf.MultiCell(0, 4, translate(sanitizeText(occurrencePath(occurrence))), "", "L", false)
+			pdf.SetFont("Helvetica", "B", 8)
+			pdf.CellFormat(18, 4, translate("Line"), "", 0, "L", false, 0, "")
+			pdf.SetFont("Helvetica", "", 8)
+			pdf.CellFormat(0, 4, translate(sanitizeText(occurrenceLine(occurrence))), "", 1, "L", false, 0, "")
+			if occurrence.Commit != "" {
+				pdf.SetFont("Helvetica", "B", 8)
+				pdf.CellFormat(18, 4, translate("Commit"), "", 0, "L", false, 0, "")
+				pdf.SetFont("Courier", "", 8)
+				pdf.CellFormat(0, 4, translate(sanitizeText(shortCommit(occurrence.Commit))), "", 1, "L", false, 0, "")
+			}
 			pdf.SetFont("Helvetica", "", 8)
 			pdf.SetTextColor(90, 102, 120)
 			if occurrence.Evidence != "" {

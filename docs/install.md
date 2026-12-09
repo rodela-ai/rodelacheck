@@ -7,14 +7,14 @@ Phase 1 channels:
 3. macOS and Linux with Homebrew.
 4. Windows with the release zip.
 
-Chocolatey is not published in v0.3.2.
+Chocolatey is not published in v0.3.3.
 
 ## Debian and Ubuntu
 
 ### `.deb` package
 
 ```bash
-sudo dpkg -i rodelacheck_0.3.2_linux_amd64.deb
+sudo dpkg -i rodelacheck_0.3.3_linux_amd64.deb
 sudo apt-get -f install
 rodelacheck version
 ```
@@ -77,8 +77,8 @@ The formula template is in `packaging/homebrew/rodelacheck.rb.tmpl`; the release
 
 ## Windows
 
-1. Download `rodelacheck_0.3.2_windows_amd64.zip` from GitHub Releases.
-2. Verify the SHA256 with `rodelacheck_0.3.2_checksums.txt`.
+1. Download `rodelacheck_0.3.3_windows_amd64.zip` from GitHub Releases.
+2. Verify the SHA256 with `rodelacheck_0.3.3_checksums.txt`.
 3. Unzip it to a stable folder.
 4. Add that folder to `PATH`.
 5. Run `rodelacheck version`.
@@ -89,12 +89,12 @@ Chocolatey is phase 2.
 
 ```bash
 cosign verify-blob \
-  --bundle rodelacheck_0.3.2_checksums.txt.sigstore.json \
+  --bundle rodelacheck_0.3.3_checksums.txt.sigstore.json \
   --certificate-identity-regexp 'https://github.com/rodela-ai/rodelacheck/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  rodelacheck_0.3.2_checksums.txt
+  rodelacheck_0.3.3_checksums.txt
 
-gh attestation verify rodelacheck_0.3.2_linux_amd64.tar.gz \
+gh attestation verify rodelacheck_0.3.3_linux_amd64.tar.gz \
   --repo rodela-ai/rodelacheck
 ```
 
@@ -132,5 +132,5 @@ On Windows, remove the folder and the `PATH` entry.
 
 1. Distribution package signatures are classical.
 2. The APT repository is not signed until the GPG key is configured.
-3. Chocolatey is not part of v0.3.2.
+3. Chocolatey is not part of v0.3.3.
 4. The AUR package is `-bin` and uses the release binaries.

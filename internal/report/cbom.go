@@ -148,6 +148,8 @@ func WriteCBOM(w io.Writer, report Report) error {
 				{Name: "rprs:standard", Value: standard.Label()},
 				{Name: "rprs:levels-reference", Value: standard.LevelsReference},
 				{Name: "rprs:status-reference", Value: standard.StatusReference},
+				{Name: "rprs:commit", Value: report.Commit},
+				{Name: "rprs:commit-subject", Value: report.CommitSubject},
 			},
 		},
 		Components: components,

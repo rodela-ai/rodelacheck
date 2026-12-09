@@ -38,7 +38,7 @@ rodelacheck version
 Download the `.deb` for your architecture from the [latest release](https://github.com/rodela-ai/rodelacheck/releases/latest), then install it:
 
 ```bash
-sudo dpkg -i rodelacheck_0.3.2_linux_amd64.deb
+sudo dpkg -i rodelacheck_0.3.3_linux_amd64.deb
 sudo apt-get -f install
 rodelacheck version
 ```
@@ -47,7 +47,7 @@ The signed APT repository is not published yet.
 
 ### Windows
 
-Download `rodelacheck_0.3.2_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.2_checksums.txt`, unzip it, and add the folder to `PATH`.
+Download `rodelacheck_0.3.3_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.3_checksums.txt`, unzip it, and add the folder to `PATH`.
 
 ## First scan
 
@@ -62,7 +62,7 @@ rodelacheck scan path/to/project
 rodelacheck scan --diff origin/main...HEAD
 
 # Scan a commit, tag, or branch without checkout
-rodelacheck scan --rev v0.3.2
+rodelacheck scan --rev v0.3.3
 ```
 
 The first scan needs the catalog:
@@ -95,7 +95,7 @@ Every report includes two references to RPRS 0.1:
 
 The text report uses square-bracket labels such as `[TARGET]`, `[LEVEL GUIDE]`, `[STATUS GUIDE]` and `[GUIDE]`, horizontal rules between sections, and bordered tables. Findings are numbered and grouped by algorithm, with a `WHY` line and a `GUIDE` link for each group.
 
-Each occurrence contains the algorithm, family, status, path, line, evidence, confidence, artifact type, and evidence kind.
+Each occurrence contains the algorithm, family, status, file path, line and column, the Git commit when the target is a repository, the evidence text, confidence, artifact type, and evidence kind. In a Git scan the header also shows the commit and its subject.
 
 The evidence kinds are:
 

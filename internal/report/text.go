@@ -51,6 +51,11 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 			return err
 		}
 	}
+	if report.Commit != "" {
+		if _, err := fmt.Fprintf(w, "  %s %s %s\n", p.label(padRight("[COMMIT]", 14)), sanitizeText(shortCommit(report.Commit)), sanitizeText(report.CommitSubject)); err != nil {
+			return err
+		}
+	}
 	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STANDARD]", 14)), standard.Label()); err != nil {
 		return err
 	}
@@ -202,11 +207,19 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 			return err
 		}
 		for index, occurrence := range occurrences {
-			if _, err := fmt.Fprintf(w, "  [%d] %s  [%s/%s]\n", index+1, sanitizeText(occurrenceLocation(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
+			if _, err := fmt.Fprintf(w, "  [%d] %s %s\n", index+1, p.label("FILE"), sanitizeText(occurrencePath(occurrence))); err != nil {
 				return err
 			}
+			if _, err := fmt.Fprintf(w, "      %s %s  [%s/%s]\n", p.label("LINE"), sanitizeText(occurrenceLine(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
+				return err
+			}
+			if occurrence.Commit != "" {
+				if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("COMMIT"), sanitizeText(shortCommit(occurrence.Commit))); err != nil {
+					return err
+				}
+			}
 			if occurrence.Evidence != "" {
-				if _, err := fmt.Fprintf(w, "      %s\n", singleLine(occurrence.Evidence)); err != nil {
+				if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("EVIDENCE"), singleLine(occurrence.Evidence)); err != nil {
 					return err
 				}
 			}
@@ -264,6 +277,30 @@ func textMessages(w io.Writer, p textPalette, report Report) error {
 func textStatusTag(status string, width int) string {
 	label := "[" + strings.ToUpper(status) + "]"
 	return padRight(label, width)
+}
+
+func occurrencePath(occurrence algorithm.Occurrence) string {
+	if occurrence.Path == "" {
+		return "-"
+	}
+	return occurrence.Path
+}
+
+func occurrenceLine(occurrence algorithm.Occurrence) string {
+	if occurrence.Line == 0 {
+		return "-"
+	}
+	if occurrence.Column == 0 {
+		return fmt.Sprintf("%d", occurrence.Line)
+	}
+	return fmt.Sprintf("%d:%d", occurrence.Line, occurrence.Column)
+}
+
+func shortCommit(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
 }
 
 func padRight(value string, width int) string {

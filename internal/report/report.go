@@ -25,6 +25,8 @@ type Report struct {
 	Occurrences   []algorithm.Occurrence `json:"occurrences"`
 	ByStatus      map[string]int         `json:"by_status"`
 	Coverage      algorithm.Coverage     `json:"coverage"`
+	Commit        string                 `json:"commit,omitempty"`
+	CommitSubject string                 `json:"commit_subject,omitempty"`
 	Baselined     int                    `json:"baselined,omitempty"`
 	Errors        []string               `json:"errors,omitempty"`
 	Warnings      []string               `json:"warnings,omitempty"`
@@ -75,6 +77,8 @@ func New(result engine.Result, profile, root, toolVersion string) Report {
 		Occurrences:   occurrences,
 		ByStatus:      byStatus,
 		Coverage:      result.Coverage,
+		Commit:        result.Commit,
+		CommitSubject: result.CommitSubject,
 		Errors:        result.Errors,
 		Warnings:      result.Warnings,
 	}

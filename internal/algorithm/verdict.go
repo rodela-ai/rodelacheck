@@ -23,6 +23,8 @@ type Occurrence struct {
 	Message       string           `json:"message"`
 	Standard      string           `json:"standard,omitempty"`
 	References    []string         `json:"references,omitempty"`
+	Commit        string           `json:"commit,omitempty"`
+	CommitSubject string           `json:"commit_subject,omitempty"`
 }
 
 type Coverage struct {

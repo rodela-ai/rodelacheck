@@ -20,6 +20,12 @@ type Source interface {
 	Close() error
 }
 
+// Revisioned is implemented by sources that can identify a Git revision.
+// It is optional so directory scans remain valid.
+type Revisioned interface {
+	Revision() (commit, subject string)
+}
+
 var defaultSkipDirs = map[string]bool{
 	".git":         true,
 	".opencode":    true,

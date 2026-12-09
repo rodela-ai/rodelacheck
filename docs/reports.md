@@ -48,11 +48,11 @@ rodelacheck scan . --color never
 
 The text and PDF reports follow the same order:
 
-1. Header: tool, version, target, profile, standard reference, levels guide and status guide.
+1. Header: tool, version, target, profile, Git commit when available, standard reference, levels guide and status guide.
 2. Level: readiness level and whether the evidence is known, in brackets.
 3. Summary: files, occurrences, baselined findings and status counts.
 4. Inventory: a bordered table with status, family, algorithm and occurrence count.
-5. Findings: a delimited block per algorithm with the reason, the guide, and numbered locations with confidence and evidence.
+5. Findings: a delimited block per algorithm with the reason and the guide. Each numbered finding shows `FILE`, `LINE`, `COMMIT` when available, and `EVIDENCE`.
 6. Coverage: evaluated kinds and reasons for not evaluating.
 7. Warnings and errors, marked with `[WARNING]` or `[ERROR]`.
 
