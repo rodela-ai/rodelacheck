@@ -227,7 +227,7 @@ func TestTextStripsTerminalControlCharacters(t *testing.T) {
 	if err := WriteText(&buf, rep); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(buf.String(), "\x1b[31m") || strings.Contains(buf.String(), "\x1b[2J") {
+	if strings.Contains(buf.String(), "\x1b[31m") || strings.Contains(buf.String(), "\x1b[2J") || strings.Contains(buf.String(), "\u200f") {
 		t.Fatalf("terminal control characters leaked:\n%s", buf.String())
 	}
 }
