@@ -155,6 +155,30 @@ func TestConfigIgnore(t *testing.T) {
 	}
 }
 
+func TestUnknownSeverityOverride(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "rodelacheck.yaml", "severity_overrides:\n  pki.not_a_check: high\n")
+	code, _, stderr := run(t, "scan", dir, "--fail-on", "none")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2: %s", code, stderr)
+	}
+	if !bytes.Contains([]byte(stderr), []byte("severity_overrides")) {
+		t.Fatalf("unexpected stderr: %s", stderr)
+	}
+}
+
+func TestUnknownExclude(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "rodelacheck.yaml", "exclude:\n  - pki.not_a_check\n")
+	code, _, stderr := run(t, "scan", dir, "--fail-on", "none")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2: %s", code, stderr)
+	}
+	if !bytes.Contains([]byte(stderr), []byte("exclude")) {
+		t.Fatalf("unexpected stderr: %s", stderr)
+	}
+}
+
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {

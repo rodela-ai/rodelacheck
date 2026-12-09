@@ -78,11 +78,16 @@ func (r *Registry) Profile(name string) ([]Check, error) {
 func (r *Registry) Select(profile string, include, exclude []string) ([]Check, error) {
 	var selected []Check
 	if len(include) > 0 {
+		seen := make(map[string]struct{}, len(include))
 		for _, id := range include {
 			id = strings.TrimSpace(id)
 			if id == "" {
 				continue
 			}
+			if _, duplicate := seen[id]; duplicate {
+				continue
+			}
+			seen[id] = struct{}{}
 			c, ok := r.Get(id)
 			if !ok {
 				return nil, fmt.Errorf("unknown check ID %q", id)

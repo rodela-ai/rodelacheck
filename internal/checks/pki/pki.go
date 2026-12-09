@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -22,7 +21,7 @@ type kind int
 
 const (
 	kindRSASmall kind = iota
-	kindECDSAP256
+	kindECDSA
 	kindEdDSA
 	kindCertSHA1
 	kindCertExpiry2030
@@ -63,9 +62,9 @@ func (c *certCheck) evaluate(b block) (string, bool) {
 		if bits, ok := rsaBits(b); ok && bits < 3072 {
 			return fmt.Sprintf("Clave RSA de %d bits; NIST IR 8547 deprecia RSA después de 2030.", bits), true
 		}
-	case kindECDSAP256:
-		if isP256(b) {
-			return "Clave ECDSA P-256; NIST IR 8547 deprecia ECDSA después de 2030.", true
+	case kindECDSA:
+		if isECDSA(b) {
+			return "Clave ECDSA clásica; NIST IR 8547 deprecia ECDSA después de 2030.", true
 		}
 	case kindEdDSA:
 		if isEdDSA(b) {
@@ -79,8 +78,8 @@ func (c *certCheck) evaluate(b block) (string, bool) {
 			}
 		}
 	case kindCertExpiry2030:
-		if b.cert != nil && b.cert.NotAfter.After(time.Date(2030, 12, 31, 23, 59, 59, 0, time.UTC)) {
-			return fmt.Sprintf("Certificado válido hasta %s, más allá de la fecha de deprecación de 2030.", b.cert.NotAfter.Format("2006-01-02")), true
+		if b.cert != nil && b.cert.NotAfter.After(time.Date(2030, 12, 31, 23, 59, 59, 0, time.UTC)) && isClassicalSignature(b.cert.SignatureAlgorithm) {
+			return fmt.Sprintf("Certificado clásico válido hasta %s, más allá de la fecha de deprecación de 2030.", b.cert.NotAfter.Format("2006-01-02")), true
 		}
 	}
 	return "", false
@@ -101,19 +100,27 @@ func rsaBits(b block) (int, bool) {
 	return 0, false
 }
 
-func isP256(b block) bool {
-	switch key := b.key.(type) {
-	case *ecdsa.PrivateKey:
-		return key.Curve == elliptic.P256() || key.Curve.Params().Name == "P-256"
-	case *ecdsa.PublicKey:
-		return key.Curve == elliptic.P256() || key.Curve.Params().Name == "P-256"
+func isECDSA(b block) bool {
+	switch b.key.(type) {
+	case *ecdsa.PrivateKey, *ecdsa.PublicKey:
+		return true
 	}
 	if b.cert != nil {
-		if pub, ok := b.cert.PublicKey.(*ecdsa.PublicKey); ok {
-			return pub.Curve == elliptic.P256() || pub.Curve.Params().Name == "P-256"
-		}
+		_, ok := b.cert.PublicKey.(*ecdsa.PublicKey)
+		return ok
 	}
 	return false
+}
+
+func isClassicalSignature(alg x509.SignatureAlgorithm) bool {
+	switch alg {
+	case x509.SHA1WithRSA, x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA,
+		x509.ECDSAWithSHA1, x509.ECDSAWithSHA256, x509.ECDSAWithSHA384, x509.ECDSAWithSHA512,
+		x509.PureEd25519:
+		return true
+	default:
+		return false
+	}
 }
 
 func isEdDSA(b block) bool {
@@ -194,18 +201,18 @@ func Checks() []check.Check {
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, kindRSASmall),
 		must(check.Metadata{
-			ID:          "pki.ecdsa_p256",
-			Title:       "Clave ECDSA P-256",
-			Description: "La clave usa ECDSA sobre P-256. NIST IR 8547 deprecia ECDSA después de 2030 y la prohíbe después de 2035. La migración requiere ML-DSA o SLH-DSA para firmas.",
+			ID:          "pki.ecdsa_classical",
+			Title:       "Clave ECDSA clásica",
+			Description: "La clave usa ECDSA (P-256, P-384 o P-521). NIST IR 8547 deprecia ECDSA después de 2030 y la prohíbe después de 2035. La migración requiere ML-DSA o SLH-DSA para firmas.",
 			Severity:    check.SeverityHigh,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"ecdsa", "certificate", "key"},
 			Globs:       pkiGlobs,
-			Remediation: "Emitir certificados y claves ML-DSA o híbridos. Mantener P-256 solo con una fecha de retirada y un plan de rotación.",
+			Remediation: "Emitir certificados y claves ML-DSA o híbridos. Mantener ECDSA solo con una fecha de retirada y un plan de rotación.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
-		}, kindECDSAP256),
+		}, kindECDSA),
 		must(check.Metadata{
 			ID:          "pki.eddsa_classical",
 			Title:       "Clave Ed25519/EdDSA",

@@ -4,3 +4,5 @@ ignore:
   - internal/checks/**
   - research/**
   - "**/*_test.go"
+  - .github/**
+  - packaging/**

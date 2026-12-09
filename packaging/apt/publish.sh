@@ -24,7 +24,11 @@ if [[ ${#debs[@]} -eq 0 ]]; then
   exit 1
 fi
 
-rm -rf "$repo"
+if [[ -d "$repo" ]]; then
+  echo "error: $repo already exists; remove it explicitly before publishing" >&2
+  exit 1
+fi
+
 mkdir -p "$repo/dists/$suite/$component"
 
 for deb in "${debs[@]}"; do

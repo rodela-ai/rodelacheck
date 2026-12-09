@@ -112,7 +112,7 @@ v0.1.0 tiene exactamente 30 chequeos en 5 familias:
 
 1. `transport`: TLS 1.0/1.1, TLS 1.2 sin TLS 1.3, RSA estático, grupos sin `X25519MLKEM768`, OpenSSL y GnuTLS antiguos.
 2. `ssh`: OpenSSH anterior a 10.0, `KexAlgorithms` sin ML-KEM, host keys y CA sin ML-DSA, `WarnWeakCrypto` desactivado, claves de usuario clásicas.
-3. `pki`: RSA menor de 3072 bits, ECDSA P-256, Ed25519, certificados SHA-1 y certificados que cruzan 2030.
+3. `pki`: RSA menor de 3072 bits, ECDSA, Ed25519, certificados SHA-1 y certificados clásicos que cruzan 2030.
 4. `deps`: Go, OpenSSL, GnuTLS, NSS, Java y Node.js anteriores al mínimo PQC.
 5. `linux-supply`: RPM sin RPMv6 y ML-DSA, APT con firma clásica, PKGBUILD con OpenPGP clásico, módulos del kernel con RSA o ECDSA, `MODULE_SIG_FORCE` desactivado, IMA/EVM con SHA-1, Secure Boot sin ML-DSA y políticas criptográficas sin `:PQ`.
 

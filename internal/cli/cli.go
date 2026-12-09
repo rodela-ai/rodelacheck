@@ -213,6 +213,22 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
+	for id := range severityOverrides {
+		if _, ok := registry.Get(id); !ok {
+			fmt.Fprintf(stderr, "error: unknown check ID %q in severity_overrides\n", id)
+			return 2
+		}
+	}
+	for _, id := range exclude {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := registry.Get(id); !ok {
+			fmt.Fprintf(stderr, "error: unknown check ID %q in exclude\n", id)
+			return 2
+		}
+	}
 	selected, err := registry.Select(profile, include, exclude)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)

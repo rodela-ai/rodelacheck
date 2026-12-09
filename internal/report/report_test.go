@@ -98,6 +98,18 @@ func TestSARIF(t *testing.T) {
 	}
 }
 
+func TestSARIFOmitsZeroColumn(t *testing.T) {
+	rep := sampleReport()
+	rep.Findings[0].Column = 0
+	var buf bytes.Buffer
+	if err := WriteSARIF(&buf, rep); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(buf.Bytes(), []byte(`"startColumn": 0`)) {
+		t.Fatalf("SARIF must not contain startColumn 0:\n%s", buf.String())
+	}
+}
+
 func TestText(t *testing.T) {
 	var buf bytes.Buffer
 	if err := WriteText(&buf, sampleReport()); err != nil {

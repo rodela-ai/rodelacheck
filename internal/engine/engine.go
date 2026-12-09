@@ -167,6 +167,11 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 	if err := ctx.Err(); err != nil {
 		return out
 	}
+	if item.ref.Size > opts.MaxFileSize {
+		out.skipped++
+		out.errors = append(out.errors, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
+		return out
+	}
 	data, err := opts.Source.Read(ctx, item.ref.Path)
 	if err != nil {
 		out.errors = append(out.errors, fmt.Sprintf("%s: %v", item.ref.Path, err))

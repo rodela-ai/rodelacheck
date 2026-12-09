@@ -150,7 +150,11 @@ func WriteSARIF(w io.Writer, report Report) error {
 				},
 			}
 			if finding.Line > 0 {
-				location.PhysicalLocation.Region = &sarifRegion{StartLine: finding.Line, StartColumn: finding.Column}
+				region := &sarifRegion{StartLine: finding.Line}
+				if finding.Column > 0 {
+					region.StartColumn = finding.Column
+				}
+				location.PhysicalLocation.Region = region
 			}
 			item.Locations = []sarifLocation{location}
 		}

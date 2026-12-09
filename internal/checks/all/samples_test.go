@@ -36,7 +36,7 @@ func TestEveryCheckHasPositiveSample(t *testing.T) {
 		"ssh.warnweak_disabled":              {"ssh_config", "WarnWeakCrypto no\n"},
 		"ssh.user_keys_classical":            {"authorized_keys", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample user@example\n"},
 		"pki.rsa_small":                      {"key.pem", rsaCert(t, 2048, time.Now().Add(5*365*24*time.Hour))},
-		"pki.ecdsa_p256":                     {"key.pem", ecdsaCert(t)},
+		"pki.ecdsa_classical":                {"key.pem", ecdsaCert(t)},
 		"pki.eddsa_classical":                {"key.pem", ed25519Cert(t)},
 		"pki.cert_sha1":                      {"key.pem", sha1Cert(t)},
 		"pki.cert_expiry_2030":               {"key.pem", rsaCert(t, 3072, time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC))},
@@ -98,6 +98,48 @@ func TestTLS12IsNotLegacy(t *testing.T) {
 	}
 }
 
+func TestECDSAAllCurves(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("pki.ecdsa_classical")
+	if !ok {
+		t.Fatal("pki.ecdsa_classical not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "key.pem",
+		Content: []byte(ecdsaCertCurve(t, elliptic.P384())),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) == 0 {
+		t.Fatal("ECDSA P-384 must be reported as classical")
+	}
+}
+
+func TestCertExpiry2030IgnoresShortLived(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("pki.cert_expiry_2030")
+	if !ok {
+		t.Fatal("pki.cert_expiry_2030 not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "key.pem",
+		Content: []byte(rsaCert(t, 3072, time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC))),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("short-lived classical certificate must not be reported: %+v", findings)
+	}
+}
+
 func createCert(t *testing.T, template *x509.Certificate, publicKey any, privateKey any) string {
 	t.Helper()
 	der, err := x509.CreateCertificate(rand.Reader, template, template, publicKey, privateKey)
@@ -127,7 +169,12 @@ func rsaCert(t *testing.T, bits int, notAfter time.Time) string {
 
 func ecdsaCert(t *testing.T) string {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return ecdsaCertCurve(t, elliptic.P256())
+}
+
+func ecdsaCertCurve(t *testing.T, curve elliptic.Curve) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
