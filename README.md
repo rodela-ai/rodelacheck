@@ -14,7 +14,7 @@ The working date for exposed systems is 2029, not 2035. NIST keeps 2030 and 2035
 
 ## What it checks
 
-v0.1.0 has 30 checks in five families:
+The scanner has 30 checks in five families:
 
 - `transport`: TLS versions, static RSA, TLS groups and old TLS libraries.
 - `ssh`: OpenSSH versions, key exchange, host keys, CA signatures and user keys.
@@ -75,15 +75,18 @@ rodelacheck scan path/to/repository
 rodelacheck scan --diff origin/main...HEAD
 
 # A commit, tag or branch without checkout
-rodelacheck scan --rev v0.1.0
+rodelacheck scan --rev v0.1.1
 ```
 
-The default output is text. For automation, use JSON or SARIF:
+The default output is text. For automation, use JSON or SARIF. For a team report, use Markdown:
 
 ```bash
 rodelacheck scan . --format json --output report.json
 rodelacheck scan . --format sarif --output report.sarif
+rodelacheck scan . --format markdown --output report.md
 ```
+
+The Markdown report groups findings by check and includes evidence, confidence, remediation and references.
 
 ## Read the results
 
