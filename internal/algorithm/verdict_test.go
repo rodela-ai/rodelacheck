@@ -83,3 +83,13 @@ func TestEvaluateIgnoresTestContext(t *testing.T) {
 		t.Fatalf("test context must not produce a production verdict: %+v", verdict)
 	}
 }
+
+func TestEvaluatePQCKEXWithClassicalSignatureIsLevel1(t *testing.T) {
+	verdict := Evaluate([]Occurrence{
+		occurrence(FamilyKEM, StatusPQC, EvidenceDirect),
+		occurrence(FamilySignature, StatusQuantumBroken, EvidenceDirect),
+	})
+	if !verdict.Known || verdict.Level != 1 {
+		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}

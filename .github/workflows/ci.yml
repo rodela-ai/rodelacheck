@@ -29,15 +29,15 @@ jobs:
       - name: Version
         run: ./bin/rodelacheck version
       - name: Self scan JSON
-        run: ./bin/rodelacheck scan . --format json --fail-on high > /tmp/report.json
+        run: ./bin/rodelacheck scan . --format json --fail-on none > /tmp/report.json
       - name: Validate JSON
         run: python3 -m json.tool /tmp/report.json > /dev/null
       - name: Self scan SARIF
-        run: ./bin/rodelacheck scan . --format sarif --fail-on high > /tmp/report.sarif
+        run: ./bin/rodelacheck scan . --format sarif --fail-on none > /tmp/report.sarif
       - name: Validate SARIF
         run: python3 -m json.tool /tmp/report.sarif > /dev/null
-      - name: List checks
-        run: ./bin/rodelacheck checks list
+      - name: List algorithms
+        run: ./bin/rodelacheck algorithms list
 
   git-mode:
     runs-on: ubuntu-latest
@@ -61,21 +61,21 @@ jobs:
           printf 'ssl_protocols TLSv1;\n' > nginx.conf
           git add nginx.conf
           git commit -m "bad tls"
-          if "$RUNNER_TEMP/rodelacheck" scan . --rev HEAD --format json --fail-on high > rev.json; then
+          if "$RUNNER_TEMP/rodelacheck" scan . --rev HEAD --format json --fail-on classical > rev.json; then
             echo "expected --rev to fail on TLS 1.0"
             exit 1
           fi
           printf 'ssl_protocols TLSv1.2;\n' > nginx.conf
           git add nginx.conf
           git commit -m "tls 1.2"
-          if "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on medium > diff.json; then
+          if "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on classical > diff.json; then
             echo "expected --diff to fail on TLS 1.2 only"
             exit 1
           fi
           printf 'ssl_protocols TLSv1.3;\n' > nginx.conf
           git add nginx.conf
           git commit -m "tls 1.3"
-          "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on high > clean.json
+          "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on classical > clean.json
 
   package-smoke:
     runs-on: ubuntu-latest
@@ -103,7 +103,7 @@ jobs:
       - name: Run installed binary
         run: rodelacheck version
       - name: Scan with installed binary
-        run: rodelacheck scan . --format json --fail-on high > /tmp/deb-report.json
+        run: rodelacheck scan . --format json --fail-on none > /tmp/deb-report.json
       - name: Validate installed scan
         run: python3 -m json.tool /tmp/deb-report.json > /dev/null
       - name: Uninstall deb

@@ -90,21 +90,28 @@ func Evaluate(occurrences []Occurrence) Verdict {
 			verdict.Level = 0
 			return verdict
 		case statusHybrid:
-			if hasSig && sigStatus == statusPQC {
-				verdict.Level = 2
-			} else if hasSig {
+			if !hasSig {
 				verdict.Level = 1
+				return verdict
+			}
+			if sigStatus == statusPQC || sigStatus == statusHybrid {
+				verdict.Level = 2
 			} else {
 				verdict.Level = 1
 			}
 			return verdict
 		case statusPQC:
-			if hasSig && sigStatus == statusPQC {
+			if !hasSig {
+				verdict.Level = 2
+				return verdict
+			}
+			switch sigStatus {
+			case statusPQC:
 				verdict.Level = 3
-			} else if hasSig {
+			case statusHybrid:
 				verdict.Level = 2
-			} else {
-				verdict.Level = 2
+			default:
+				verdict.Level = 1
 			}
 			return verdict
 		}

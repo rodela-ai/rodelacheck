@@ -154,7 +154,7 @@ exclude_algorithms:
 The algorithm catalog and detection patterns are embedded in the binary. To use a pinned or reviewed copy:
 
 ```bash
-rodelacheck scan . --data /path/to/rprs-catalog
+rodelacheck scan . --data /path/to/data
 ```
 
 The directory must contain `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
