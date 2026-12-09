@@ -110,13 +110,33 @@ func TestSARIFOmitsZeroColumn(t *testing.T) {
 	}
 }
 
+func TestMarkdown(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteMarkdown(&buf, sampleReport()); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{
+		"# Post-quantum readiness report",
+		"## `transport.tls_legacy` (high)",
+		"| Location | Evidence | Message | Confidence |",
+		"`nginx.conf:3:5`",
+		"**Remediation:** Usar TLS 1.3.",
+		"https://example.com",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("markdown output missing %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestText(t *testing.T) {
 	var buf bytes.Buffer
 	if err := WriteText(&buf, sampleReport()); err != nil {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"nginx.conf:3:5", "transport.tls_legacy", "1 findings", "high: 1"} {
+	for _, want := range []string{"nginx.conf:3:5", "transport.tls_legacy", "TLS obsoleto", "1 findings", "high: 1", "Findings by check:", "transport.tls_legacy: 1"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text output missing %q:\n%s", want, text)
 		}

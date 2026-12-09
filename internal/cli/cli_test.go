@@ -95,6 +95,20 @@ func TestScanSARIF(t *testing.T) {
 	}
 }
 
+func TestScanMarkdown(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "nginx.conf", "ssl_protocols TLSv1;\n")
+	code, stdout, stderr := run(t, "scan", dir, "--format", "markdown", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	for _, want := range []string{"# Post-quantum readiness report", "transport.tls_legacy", "**Remediation:**"} {
+		if !bytes.Contains([]byte(stdout), []byte(want)) {
+			t.Fatalf("markdown output missing %q", want)
+		}
+	}
+}
+
 func TestScanBaseline(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "nginx.conf", "ssl_protocols TLSv1;\n")

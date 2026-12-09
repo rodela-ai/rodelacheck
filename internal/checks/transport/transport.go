@@ -28,9 +28,8 @@ func Checks() []check.Check {
 			Remediation: "Require TLS 1.3 and, if compatibility is needed, TLS 1.2 with X25519MLKEM768. Remove TLS 1.0 and TLS 1.1.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, []check.Pattern{
-			{Regex: `(?i)\b(?:ssl_protocols|SSLProtocol)\b[^\n;]*\b(?:TLSv1(?:\.1)?|SSLv3|SSLv2)(?:[\s;,"']|$)`, Message: "TLS configuration allows obsolete versions."},
-			{Regex: `(?i)\b(?:MinVersion|min_version)\s*[:=]\s*["']?(?:tls\.VersionTLS1[01]|VersionTLS1[01]|TLS1(?:\.1)?)["']?`, Message: "Minimum TLS version is older than 1.2."},
-			{Regex: `(?i)\bTLSv1(?:\.1)?(?:[\s;,"']|$)`, Message: "Reference to TLS 1.0/1.1 in configuration."},
+			{Regex: `(?im)^\s*(?:ssl_protocols|SSLProtocol)\b[^\n;]*\b(?:TLSv1(?:\.1)?|SSLv3|SSLv2)(?:[\s;,"']|$)`, Message: "TLS configuration allows obsolete versions."},
+			{Regex: `(?im)^\s*(?:MinVersion|min_version)\s*[:=]\s*["']?(?:tls\.VersionTLS1[01]|VersionTLS1[01]|TLS1(?:\.1)?)["']?`, Message: "Minimum TLS version is older than 1.2."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "transport.tls12_only",
@@ -45,9 +44,9 @@ func Checks() []check.Check {
 			Remediation: "Enable TLS 1.3 and keep TLS 1.2 only as a fallback with hybrid groups.",
 			References:  []string{"https://github.com/openssl/openssl/blob/openssl-4.0/NEWS.md"},
 		}, []check.Pattern{
-			{Regex: `(?i)\bssl_protocols\s+TLSv1\.2\s*;`, Message: "Nginx pins TLS 1.2 without TLS 1.3."},
-			{Regex: `(?im)\bSSLProtocol\s+-all\s+\+TLSv1\.2\s*$`, Message: "Apache pins TLS 1.2 without TLS 1.3."},
-			{Regex: `(?i)\b(?:MaxVersion|max_version)\s*[:=]\s*["']?(?:tls\.VersionTLS12|VersionTLS12|TLS1\.2)["']?`, Message: "Maximum TLS version is pinned to 1.2."},
+			{Regex: `(?im)^\s*ssl_protocols\s+TLSv1\.2\s*;`, Message: "Nginx pins TLS 1.2 without TLS 1.3."},
+			{Regex: `(?im)^\s*SSLProtocol\s+-all\s+\+TLSv1\.2\s*$`, Message: "Apache pins TLS 1.2 without TLS 1.3."},
+			{Regex: `(?im)^\s*(?:MaxVersion|max_version)\s*[:=]\s*["']?(?:tls\.VersionTLS12|VersionTLS12|TLS1\.2)["']?`, Message: "Maximum TLS version is pinned to 1.2."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "transport.static_rsa",
@@ -77,7 +76,7 @@ func Checks() []check.Check {
 			Globs:       configGlobs,
 			Remediation: "Add X25519MLKEM768 at the top of the TLS group list and keep X25519 as a fallback.",
 			References:  []string{"https://github.com/openssl/openssl/blob/openssl-4.0/NEWS.md"},
-		}, `(?i)\b(?:ssl_ecdh_curve|Curves|Groups|CurvePreferences)\b`, []string{"mlkem", "x25519mlkem768"}, "Explicit TLS group list without hybrid ML-KEM."),
+		}, `(?i)^\s*(?:ssl_ecdh_curve\b|ssl_conf_command\s+Curves\b|SSLOpenSSLConfCmd\s+Curves\b|ecdh_curves\s*:|ssl-default-bind-curves\b|CurvePreferences\s*[:=]|["']?curves["']?\s*[:=]|(?:Curves|Groups)\s*=\s*[^\n]*(?:x25519|p-256|p-384|p-521|secp|prime256v1|mlkem|x448))`, []string{"mlkem", "x25519mlkem768"}, "Explicit TLS group list without hybrid ML-KEM."),
 		common.Pattern(check.Metadata{
 			ID:          "transport.tls_lib_old",
 			Title:       "OpenSSL or GnuTLS older than the PQC minimum",

@@ -13,6 +13,11 @@ var manifestGlobs = []string{
 	"*.mod", "Makefile", "*.sh",
 }
 
+var nodeGlobs = []string{
+	"Dockerfile", "Dockerfile.*", "*.yml", "*.yaml",
+	"*.sh", "Makefile", ".nvmrc", "*.nvmrc",
+}
+
 func Checks() []check.Check {
 	return []check.Check{
 		common.Pattern(check.Metadata{
@@ -94,10 +99,9 @@ func Checks() []check.Check {
 			Remediation: "Plan for Java 25 LTS or later and review JCA providers. Do not pin classical algorithms in TLS or signatures.",
 			References:  []string{"https://openjdk.org/"},
 		}, []check.Pattern{
-			{Regex: `(?i)\b(?:openjdk|java|jdk)(?:_|[- ])?(?:8|11|17|21)(?:[._-]\d+)?\b`, Message: "Java older than 25."},
-			{Regex: `(?i)\b(?:openjdk|java|jdk)(?:_|[- ])?1\.8\b`, Message: "Java 1.8 older than 25."},
-			{Regex: `(?i)\b(?:FROM|image:)\s*[^\n]*\b(?:openjdk|java):(?:8|11|17|21)\b`, Message: "Java image older than 25."},
-			{Regex: `(?i)\b(?:FROM|image:)\s*[^\n]*\b(?:openjdk|java):1\.8\b`, Message: "Java 1.8 image older than 25."},
+			{Regex: `(?im)^\s*FROM\s+(?:--platform=\S+\s+)?[^\s:]*(?:openjdk|java|temurin|corretto|zulu)[^\s:]*:(?:1\.8|8|11|17|21)(?:[._-]\d+)*(?:[-@\s]|$)`, Message: "Java image older than 25."},
+			{Regex: `(?im)^\s*java-version\s*:\s*['"]?(?:1\.8|8|11|17|21)(?:[._-]\d+)?\b`, Message: "CI Java version older than 25."},
+			{Regex: `(?im)^\s*(?:JAVA_VERSION|JDK_VERSION)\s*[:=]\s*['"]?(?:1\.8|8|11|17|21)\b`, Message: "Java version older than 25."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "deps.node_old",
@@ -108,13 +112,13 @@ func Checks() []check.Check {
 			Family:      "deps",
 			Profiles:    allProfiles,
 			Tags:        []string{"nodejs", "dependency", "openssl"},
-			Globs:       manifestGlobs,
+			Globs:       nodeGlobs,
 			Remediation: "Upgrade to Node.js 24 LTS or later, or use an image with OpenSSL 3.5 or 4.x. Review native dependencies.",
 			References:  []string{"https://nodejs.org/en/about/previous-releases"},
 		}, []check.Pattern{
-			{Regex: `(?i)\bnode(?:_|[- ])?(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "Node.js older than 24."},
-			{Regex: `(?i)\bnode:(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "Node.js image older than 24."},
-			{Regex: `(?i)\bnodejs:(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "nodejs image older than 24."},
+			{Regex: `(?im)^\s*FROM\s+(?:--platform=\S+\s+)?[^\s:]*(?:node|nodejs)[^\s:]*:(?:1[0-9]|2[0-3])(?:\.\d+)*(?:[-@\s]|$)`, Message: "Node.js image older than 24."},
+			{Regex: `(?im)^\s*node-version\s*:\s*['"]?(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "CI Node.js version older than 24."},
+			{Regex: `(?im)^\s*(?:NODE_VERSION|node_version)\s*[:=]\s*['"]?(?:1[0-9]|2[0-3])\b`, Message: "Node.js version older than 24."},
 		}),
 	}
 }

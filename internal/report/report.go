@@ -86,7 +86,11 @@ func WriteText(w io.Writer, report Report) error {
 				location = fmt.Sprintf("%s:%d", location, finding.Column)
 			}
 		}
-		if _, err := fmt.Fprintf(w, "%s: %s [%s] %s\n", location, finding.Severity, finding.CheckID, finding.Message); err != nil {
+		label := finding.Message
+		if finding.Title != "" && finding.Title != finding.Message {
+			label = fmt.Sprintf("%s: %s", finding.Title, finding.Message)
+		}
+		if _, err := fmt.Fprintf(w, "%s: %s [%s] %s\n", location, finding.Severity, finding.CheckID, label); err != nil {
 			return err
 		}
 		if finding.Evidence != "" {
@@ -111,6 +115,33 @@ func WriteText(w io.Writer, report Report) error {
 	}
 	if report.Summary.Baselined > 0 {
 		if _, err := fmt.Fprintf(w, "  baselined: %d\n", report.Summary.Baselined); err != nil {
+			return err
+		}
+	}
+	if len(report.Findings) > 0 {
+		counts := make(map[string]int, len(report.Findings))
+		for _, finding := range report.Findings {
+			counts[finding.CheckID]++
+		}
+		ids := make([]string, 0, len(counts))
+		for id := range counts {
+			ids = append(ids, id)
+		}
+		sort.Slice(ids, func(i, j int) bool {
+			if counts[ids[i]] == counts[ids[j]] {
+				return ids[i] < ids[j]
+			}
+			return counts[ids[i]] > counts[ids[j]]
+		})
+		if _, err := fmt.Fprintf(w, "\nFindings by check:\n"); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if _, err := fmt.Fprintf(w, "  %s: %d\n", id, counts[id]); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintf(w, "\nRun \"rodelacheck checks explain <id>\" for description and remediation.\n"); err != nil {
 			return err
 		}
 	}

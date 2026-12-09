@@ -125,7 +125,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		profileFlag       = fs.String("profile", "", "profile: nist, cnsa2, ai-resilience, auth-2029 or all")
 		checksFlag        = fs.String("checks", "", "comma-separated check IDs")
 		excludeFlag       = fs.String("exclude-checks", "", "comma-separated check IDs to exclude")
-		formatFlag        = fs.String("format", "text", "output format: text, json or sarif")
+		formatFlag        = fs.String("format", "text", "output format: text, json, sarif or markdown")
 		outputFlag        = fs.String("output", "-", "output file, or - for stdout")
 		failOnFlag        = fs.String("fail-on", "", "fail at severity: info, low, medium, high, critical or none")
 		baselineFlag      = fs.String("baseline", "", "baseline file to suppress known findings")
@@ -161,9 +161,9 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	format := strings.ToLower(*formatFlag)
 	switch format {
-	case "text", "json", "sarif":
+	case "text", "json", "sarif", "markdown":
 	default:
-		fmt.Fprintf(stderr, "error: unknown format %q (want text, json or sarif)\n", *formatFlag)
+		fmt.Fprintf(stderr, "error: unknown format %q (want text, json, sarif or markdown)\n", *formatFlag)
 		return 2
 	}
 
@@ -307,6 +307,8 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		err = report.WriteJSON(output, rep)
 	case "sarif":
 		err = report.WriteSARIF(output, rep)
+	case "markdown":
+		err = report.WriteMarkdown(output, rep)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: write report: %v\n", err)

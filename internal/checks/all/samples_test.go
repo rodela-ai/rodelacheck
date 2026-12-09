@@ -22,6 +22,144 @@ type sample struct {
 	content string
 }
 
+func TestTransportGroupsIgnoresGenericGroups(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("transport.groups_no_mlkem")
+	if !ok {
+		t.Fatal("transport.groups_no_mlkem not registered")
+	}
+	cases := []struct {
+		name string
+		path string
+		line string
+		want bool
+	}{
+		{"dependabot groups key", ".github/dependabot.yml", "groups:", false},
+		{"locale allowed_groups", "en.json", `"allowed_groups": "Allowed groups",`, false},
+		{"json groups key", "schema.json", `"groups": [],`, false},
+		{"comment about grouped PRs", ".github/workflows/auto-merge.yml", "# Grouped PRs: dependabot.yml configures groups suffixed", false},
+		{"generic groups assignment", "settings.conf", "groups = []", false},
+		{"nginx ecdh curves", "nginx.conf", "ssl_ecdh_curve secp256r1;", true},
+		{"nginx ssl_conf_command", "nginx.conf", "ssl_conf_command Curves secp256r1;", true},
+		{"apache curves", "httpd.conf", "SSLOpenSSLConfCmd Curves secp256r1", true},
+		{"envoy ecdh_curves", "envoy.yaml", "ecdh_curves: [X25519]", true},
+		{"haproxy curves", "haproxy.cfg", "ssl-default-bind-curves secp256r1", true},
+		{"openssl curves", "openssl.cnf", "Curves = P-256:X25519", true},
+		{"caddy curves", "caddy.json", `"curves": ["X25519"]`, true},
+		{"curve preferences", "app.conf", "CurvePreferences: tls.X25519", true},
+		{"nginx hybrid", "nginx.conf", "ssl_ecdh_curve X25519MLKEM768:X25519;", false},
+		{"openssl hybrid", "openssl.cnf", "Curves = X25519MLKEM768:X25519", false},
+		{"caddy hybrid", "caddy.json", `"curves": ["X25519MLKEM768"]`, false},
+	}
+	for _, tc := range cases {
+		findings, err := c.Run(context.Background(), check.Input{Path: tc.path, Content: []byte(tc.line + "\n")})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if tc.want && len(findings) == 0 {
+			t.Errorf("%s: expected a finding for %q", tc.name, tc.line)
+		}
+		if !tc.want && len(findings) > 0 {
+			t.Errorf("%s: unexpected finding for %q: %+v", tc.name, tc.line, findings)
+		}
+	}
+}
+
+func TestTLSCommentsIgnored(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("transport.tls_legacy")
+	if !ok {
+		t.Fatal("transport.tls_legacy not registered")
+	}
+	for _, line := range []string{"# ssl_protocols TLSv1;", "# TLSv1 is obsolete"} {
+		findings, err := c.Run(context.Background(), check.Input{Path: "nginx.conf", Content: []byte(line + "\n")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(findings) != 0 {
+			t.Errorf("comment produced a finding: %q: %+v", line, findings)
+		}
+	}
+	findings, err := c.Run(context.Background(), check.Input{Path: "nginx.conf", Content: []byte("ssl_protocols TLSv1;\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("active directive produced %d findings, want 1", len(findings))
+	}
+}
+
+func TestNodeJavaIgnoreComments(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		id   string
+		path string
+		line string
+		want bool
+	}{
+		{"node comment", "deps.node_old", "Dockerfile", "# Track Node 20 LTS", false},
+		{"node inline comment", "deps.node_old", "Dockerfile", "# Pinned to a specific minor (not floating `node:20-alpine`)", false},
+		{"node image", "deps.node_old", "Dockerfile", "FROM node:20.20.2-alpine AS build", true},
+		{"node clean image", "deps.node_old", "Dockerfile", "FROM node:24-alpine", false},
+		{"node ci version", "deps.node_old", ".github/workflows/ci.yml", "node-version: 20", true},
+		{"java step name", "deps.java_old", ".github/workflows/release.yml", "- name: Set up JDK 17 (Temurin)", false},
+		{"java ci version", "deps.java_old", ".github/workflows/ci.yml", "java-version: '17'", true},
+		{"java image", "deps.java_old", "Dockerfile", "FROM openjdk:17", true},
+		{"java clean image", "deps.java_old", "Dockerfile", "FROM eclipse-temurin:25", false},
+	}
+	for _, tc := range cases {
+		c, ok := registry.Get(tc.id)
+		if !ok {
+			t.Fatalf("%s not registered", tc.id)
+		}
+		findings, err := c.Run(context.Background(), check.Input{Path: tc.path, Content: []byte(tc.line + "\n")})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if tc.want && len(findings) == 0 {
+			t.Errorf("%s: expected a finding for %q", tc.name, tc.line)
+		}
+		if !tc.want && len(findings) > 0 {
+			t.Errorf("%s: unexpected finding for %q: %+v", tc.name, tc.line, findings)
+		}
+	}
+}
+
+func TestNodeGlobsExcludeLockfile(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("deps.node_old")
+	if !ok {
+		t.Fatal("deps.node_old not registered")
+	}
+	globs, err := check.NewGlobSet(c.Meta().Globs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{".github/workflows/ci.yml", "Dockerfile", ".nvmrc"} {
+		if !globs.Match(path) {
+			t.Errorf("expected %s to be scanned", path)
+		}
+	}
+	for _, path := range []string{"package.json", "docs/package.json", "package-lock.json", "packages/whatsapp-gateway/package-lock.json"} {
+		if globs.Match(path) {
+			t.Errorf("expected %s to be skipped", path)
+		}
+	}
+}
+
 func TestEveryCheckHasPositiveSample(t *testing.T) {
 	samples := map[string]sample{
 		"transport.tls_legacy":               {"nginx.conf", "ssl_protocols TLSv1 TLSv1.2;\n"},
