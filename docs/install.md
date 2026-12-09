@@ -62,7 +62,7 @@ paru -S rodelacheck-bin
 rodelacheck version
 ```
 
-The PKGBUILD is in `packaging/aur/PKGBUILD`. It uses the release binaries and verifies their SHA256. Publishing to AUR requires an SSH key registered on the AUR account. Without that key, the package is not published and the goal stops to request it.
+The PKGBUILD is in `packaging/aur/PKGBUILD`. It uses the release binaries and verifies their SHA256. The package is published on AUR as `rodelacheck-bin`.
 
 ## Homebrew
 
@@ -74,8 +74,6 @@ rodelacheck version
 ```
 
 The formula is in `packaging/homebrew/rodelacheck.rb`. It downloads the macOS Intel, macOS Apple Silicon, Linux amd64 and Linux arm64 binaries and verifies each SHA256. `brew trust` is required because Homebrew 6 requires explicit trust for third-party taps.
-
-The formula is rendered with `packaging/homebrew/render.sh` from `checksums.txt`. Automatic tap updates need a token with write access to `rodela-ai/homebrew-rodelacheck`.
 
 ## Windows
 
@@ -124,6 +122,5 @@ On Windows, remove the folder and the `PATH` entry.
 
 1. Distribution package signatures are classical.
 2. The APT repository is not signed until the GPG key is configured.
-3. The Homebrew tap is not published until the repository and the release exist.
-4. AUR is not published until the SSH key is registered.
-5. Chocolatey is not part of v0.1.0.
+3. Chocolatey is not part of v0.1.0.
+4. The AUR package is `-bin` and uses the release binaries.

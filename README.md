@@ -38,7 +38,7 @@ yay -S rodelacheck-bin
 paru -S rodelacheck-bin
 ```
 
-The PKGBUILD lives in `packaging/aur/PKGBUILD`. Publishing to AUR requires an SSH key registered on the AUR account; without it, the package is prepared but not published.
+The PKGBUILD lives in `packaging/aur/PKGBUILD`. The package is published on AUR as `rodelacheck-bin`.
 
 ### Homebrew on macOS and Linux
 
