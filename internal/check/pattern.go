@@ -8,6 +8,7 @@ import (
 
 type Pattern struct {
 	Regex      string
+	PathRegex  string
 	Message    string
 	Confidence Confidence
 }
@@ -18,9 +19,10 @@ type PatternCheck struct {
 }
 
 type compiledPattern struct {
-	re   *regexp.Regexp
-	msg  string
-	conf Confidence
+	re     *regexp.Regexp
+	pathRe *regexp.Regexp
+	msg    string
+	conf   Confidence
 }
 
 func NewPatternCheck(meta Metadata, patterns []Pattern) (*PatternCheck, error) {
@@ -50,7 +52,14 @@ func NewPatternCheck(meta Metadata, patterns []Pattern) (*PatternCheck, error) {
 		if msg == "" {
 			msg = meta.Title
 		}
-		check.patterns = append(check.patterns, compiledPattern{re: re, msg: msg, conf: conf})
+		var pathRe *regexp.Regexp
+		if p.PathRegex != "" {
+			pathRe, err = regexp.Compile(p.PathRegex)
+			if err != nil {
+				return nil, fmt.Errorf("%s: invalid path regex %q: %w", meta.ID, p.PathRegex, err)
+			}
+		}
+		check.patterns = append(check.patterns, compiledPattern{re: re, pathRe: pathRe, msg: msg, conf: conf})
 	}
 	return check, nil
 }
@@ -63,6 +72,9 @@ func (c *PatternCheck) Run(ctx context.Context, in Input) ([]Finding, error) {
 	for _, p := range c.patterns {
 		if err := ctx.Err(); err != nil {
 			return findings, err
+		}
+		if p.pathRe != nil && !p.pathRe.MatchString(in.Path) {
+			continue
 		}
 		for _, match := range p.re.FindAllIndex(in.Content, -1) {
 			start, end := match[0], match[1]

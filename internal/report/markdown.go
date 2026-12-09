@@ -135,9 +135,9 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		if title == "" {
 			title = group[0].Title
 		}
-		severity := rule.Severity
+		severity := group[0].Severity
 		if severity == "" {
-			severity = group[0].Severity
+			severity = rule.Severity
 		}
 		if _, err := fmt.Fprintf(w, "## `%s` (%s)\n\n", id, severity); err != nil {
 			return err

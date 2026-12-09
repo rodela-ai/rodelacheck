@@ -130,6 +130,19 @@ func TestMarkdown(t *testing.T) {
 	}
 }
 
+func TestMarkdownUsesFindingSeverity(t *testing.T) {
+	rep := sampleReport()
+	rep.Findings[0].Severity = check.SeverityCritical
+	rep.Summary.BySeverity = map[string]int{"critical": 1}
+	var buf bytes.Buffer
+	if err := WriteMarkdown(&buf, rep); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "## `transport.tls_legacy` (critical)") {
+		t.Fatalf("markdown header ignored finding severity:\n%s", buf.String())
+	}
+}
+
 func TestText(t *testing.T) {
 	var buf bytes.Buffer
 	if err := WriteText(&buf, sampleReport()); err != nil {

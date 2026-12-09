@@ -100,6 +100,7 @@ func Checks() []check.Check {
 			References:  []string{"https://openjdk.org/"},
 		}, []check.Pattern{
 			{Regex: `(?im)^\s*FROM\s+(?:--platform=\S+\s+)?[^\s:]*(?:openjdk|java|temurin|corretto|zulu)[^\s:]*:(?:1\.8|8|11|17|21)(?:[._-]\d+)*(?:[-@\s]|$)`, Message: "Java image older than 25."},
+			{Regex: `(?im)^\s*image\s*:\s*['"]?[^\s:"]*(?:openjdk|java|temurin|corretto|zulu)[^\s:"]*:(?:1\.8|8|11|17|21)(?:[._-]\d+)*(?:[-@\s"']|$)`, Message: "Java image older than 25."},
 			{Regex: `(?im)^\s*java-version\s*:\s*['"]?(?:1\.8|8|11|17|21)(?:[._-]\d+)?\b`, Message: "CI Java version older than 25."},
 			{Regex: `(?im)^\s*(?:JAVA_VERSION|JDK_VERSION)\s*[:=]\s*['"]?(?:1\.8|8|11|17|21)\b`, Message: "Java version older than 25."},
 		}),
@@ -117,8 +118,11 @@ func Checks() []check.Check {
 			References:  []string{"https://nodejs.org/en/about/previous-releases"},
 		}, []check.Pattern{
 			{Regex: `(?im)^\s*FROM\s+(?:--platform=\S+\s+)?[^\s:]*(?:node|nodejs)[^\s:]*:(?:1[0-9]|2[0-3])(?:\.\d+)*(?:[-@\s]|$)`, Message: "Node.js image older than 24."},
+			{Regex: `(?im)^\s*image\s*:\s*['"]?[^\s:"]*(?:node|nodejs)[^\s:"]*:(?:1[0-9]|2[0-3])(?:\.\d+)*(?:[-@\s"']|$)`, Message: "Node.js image older than 24."},
 			{Regex: `(?im)^\s*node-version\s*:\s*['"]?(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "CI Node.js version older than 24."},
+			{Regex: `(?im)^\s*(?:ENV|ARG)\s+NODE_VERSION\s*=\s*['"]?(?:1[0-9]|2[0-3])\b`, Message: "Node.js version older than 24."},
 			{Regex: `(?im)^\s*(?:NODE_VERSION|node_version)\s*[:=]\s*['"]?(?:1[0-9]|2[0-3])\b`, Message: "Node.js version older than 24."},
+			{Regex: `(?m)^\s*v?(?:1[0-9]|2[0-3])(?:\.\d+)?\s*$`, PathRegex: `(?:^|/)\.nvmrc$`, Message: "Node.js version older than 24."},
 		}),
 	}
 }

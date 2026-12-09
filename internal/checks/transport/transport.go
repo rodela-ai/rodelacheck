@@ -64,7 +64,7 @@ func Checks() []check.Check {
 			{Regex: `(?i)\bTLS_RSA_WITH_[A-Z0-9_]+\b`, Message: "TLS cipher suite with RSA key exchange."},
 			{Regex: `(?im)(?:^|[:\s])(?:AES(?:128|256)-(?:GCM-)?SHA(?:256|384)?|DES-CBC3-SHA|RC4-SHA)(?:[:\s;]|$)`, Message: "Classical cipher suite with RSA key exchange."},
 		}),
-		common.Line(check.Metadata{
+		newGroupsCheck(check.Metadata{
 			ID:          "transport.groups_no_mlkem",
 			Title:       "TLS groups without X25519MLKEM768",
 			Description: "The configuration sets an explicit TLS group list and does not include the hybrid X25519MLKEM768 group. OpenSSL 3.5 and later use it by default, but an explicit list can disable it.",
@@ -76,7 +76,7 @@ func Checks() []check.Check {
 			Globs:       configGlobs,
 			Remediation: "Add X25519MLKEM768 at the top of the TLS group list and keep X25519 as a fallback.",
 			References:  []string{"https://github.com/openssl/openssl/blob/openssl-4.0/NEWS.md"},
-		}, `(?i)^\s*(?:ssl_ecdh_curve\b|ssl_conf_command\s+Curves\b|SSLOpenSSLConfCmd\s+Curves\b|ecdh_curves\s*:|ssl-default-bind-curves\b|CurvePreferences\s*[:=]|["']?curves["']?\s*[:=]|(?:Curves|Groups)\s*=\s*[^\n]*(?:x25519|p-256|p-384|p-521|secp|prime256v1|mlkem|x448))`, []string{"mlkem", "x25519mlkem768"}, "Explicit TLS group list without hybrid ML-KEM."),
+		}),
 		common.Pattern(check.Metadata{
 			ID:          "transport.tls_lib_old",
 			Title:       "OpenSSL or GnuTLS older than the PQC minimum",

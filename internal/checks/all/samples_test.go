@@ -68,6 +68,44 @@ func TestTransportGroupsIgnoresGenericGroups(t *testing.T) {
 	}
 }
 
+func TestTransportGroupsMultilineAndEdgeCases(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("transport.groups_no_mlkem")
+	if !ok {
+		t.Fatal("transport.groups_no_mlkem not registered")
+	}
+	cases := []struct {
+		name    string
+		path    string
+		content string
+		want    bool
+	}{
+		{"envoy multiline hybrid", "envoy.yaml", "ecdh_curves:\n  - X25519MLKEM768\n  - X25519\n", false},
+		{"envoy multiline classical", "envoy.yaml", "ecdh_curves:\n  - X25519\n", true},
+		{"json compact classical", "caddy.json", `{"curves":["X25519"]}\n`, true},
+		{"json compact hybrid", "caddy.json", `{"curves":["X25519MLKEM768","X25519"]}\n`, false},
+		{"apache groups", "httpd.conf", "SSLOpenSSLConfCmd Groups secp256r1\n", true},
+		{"nginx groups", "nginx.conf", "ssl_conf_command Groups secp256r1;\n", true},
+		{"ecdh auto", "nginx.conf", "ssl_ecdh_curve auto;\n", false},
+		{"comment does not suppress", "nginx.conf", "ssl_ecdh_curve secp256r1; # TODO add mlkem\n", true},
+	}
+	for _, tc := range cases {
+		findings, err := c.Run(context.Background(), check.Input{Path: tc.path, Content: []byte(tc.content)})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if tc.want && len(findings) == 0 {
+			t.Errorf("%s: expected a finding", tc.name)
+		}
+		if !tc.want && len(findings) > 0 {
+			t.Errorf("%s: unexpected finding: %+v", tc.name, findings)
+		}
+	}
+}
+
 func TestTLSCommentsIgnored(t *testing.T) {
 	registry, err := NewRegistry()
 	if err != nil {
@@ -110,9 +148,14 @@ func TestNodeJavaIgnoreComments(t *testing.T) {
 		{"node comment", "deps.node_old", "Dockerfile", "# Track Node 20 LTS", false},
 		{"node inline comment", "deps.node_old", "Dockerfile", "# Pinned to a specific minor (not floating `node:20-alpine`)", false},
 		{"node image", "deps.node_old", "Dockerfile", "FROM node:20.20.2-alpine AS build", true},
+		{"node compose image", "deps.node_old", "docker-compose.yml", "image: node:20", true},
+		{"node env", "deps.node_old", "Dockerfile", "ENV NODE_VERSION=20", true},
+		{"node arg", "deps.node_old", "Dockerfile", "ARG NODE_VERSION=22", true},
+		{"node nvmrc", "deps.node_old", ".nvmrc", "20", true},
 		{"node clean image", "deps.node_old", "Dockerfile", "FROM node:24-alpine", false},
 		{"node ci version", "deps.node_old", ".github/workflows/ci.yml", "node-version: 20", true},
 		{"java step name", "deps.java_old", ".github/workflows/release.yml", "- name: Set up JDK 17 (Temurin)", false},
+		{"java compose image", "deps.java_old", "docker-compose.yml", "image: openjdk:17", true},
 		{"java ci version", "deps.java_old", ".github/workflows/ci.yml", "java-version: '17'", true},
 		{"java image", "deps.java_old", "Dockerfile", "FROM openjdk:17", true},
 		{"java clean image", "deps.java_old", "Dockerfile", "FROM eclipse-temurin:25", false},
