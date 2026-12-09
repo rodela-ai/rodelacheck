@@ -127,30 +127,34 @@ func Evaluate(occurrences []Occurrence) Verdict {
 	verdict.Known = true
 
 	switch {
-	case hasKEX && !kex.hasPQC():
-		verdict.Level = 0
-	case !hasKEX && hasSig && !sig.hasPQC():
-		verdict.Level = 0
-	case hasKEX && kex.hasPQC():
-		if !hasSig {
-			if kex.purePQC() {
-				verdict.Level = 2
-			} else {
-				verdict.Level = 1
-			}
+	case hasKEX && !hasSig:
+		if !kex.hasPQC() {
+			verdict.Level = 0
 			return verdict
 		}
-		if sig.hasPQC() {
-			if kex.purePQC() && sig.purePQC() && !kex.hasClassicalFallback() && !sig.hasClassicalFallback() {
-				verdict.Level = 3
-			} else {
-				verdict.Level = 2
-			}
-		} else {
-			verdict.Level = 1
+		// A key establishment without any signature evidence is not enough
+		// to claim a level that requires both. Keep the result unknown.
+		verdict.Known = false
+	case !hasKEX && hasSig:
+		if !sig.hasPQC() {
+			verdict.Level = 0
+			return verdict
 		}
-	case !hasKEX && hasSig && sig.hasPQC():
-		verdict.Level = 2
+		verdict.Known = false
+	case hasKEX && hasSig:
+		if !kex.hasPQC() {
+			verdict.Level = 0
+			return verdict
+		}
+		if !sig.hasPQC() {
+			verdict.Level = 1
+			return verdict
+		}
+		if kex.purePQC() && sig.purePQC() && !kex.hasClassicalFallback() && !sig.hasClassicalFallback() {
+			verdict.Level = 3
+		} else {
+			verdict.Level = 2
+		}
 	}
 	return verdict
 }

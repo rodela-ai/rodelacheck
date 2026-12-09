@@ -31,8 +31,8 @@ The level is for an artifact, not for an organization.
 - `0`: classical or quantum-broken key establishment, or only classical signatures.
 - `1`: hybrid or post-quantum key establishment with classical signatures.
 - `2`: hybrid or post-quantum key establishment and signatures.
-- `3`: post-quantum key establishment and signatures, with no classical fallback and evidence of agility.
-- `unknown`: no direct public-key evidence.
+- `3`: post-quantum key establishment and signatures, with no classical fallback.
+- `unknown`: no direct public-key evidence, or only one side of the public-key pair.
 
 A hash, symmetric algorithm, or protocol version does not establish a public-key level. A candidate does not raise the level.
 

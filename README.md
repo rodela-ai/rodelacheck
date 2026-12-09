@@ -4,7 +4,7 @@ Rodela Check is an algorithm-centric post-quantum readiness scanner. It reads so
 
 It is not a certification. It is not a vulnerability scanner. It does not use dependency versions as evidence of algorithm usage.
 
-Rodela Check is the reference implementation of the Rodela Post-Quantum Readiness Standard, RPRS 0.1.
+Rodela Check is the reference implementation of the Rodela Post-Quantum Readiness Standard, RPRS 0.1. The conformance cases live in `rprs-catalog/conformance`.
 
 ## What it does
 
@@ -89,8 +89,8 @@ The readiness levels are:
 - `0`: classical or quantum-broken key establishment, or only classical signatures.
 - `1`: at least one hybrid or post-quantum key establishment, with classical signatures. A classical fallback may remain.
 - `2`: hybrid or post-quantum key establishment and at least one hybrid or post-quantum signature. A classical fallback may remain.
-- `3`: post-quantum key establishment and signatures, with no classical fallback and evidence of agility.
-- `unknown`: no direct public-key evidence.
+- `3`: post-quantum key establishment and signatures, with no classical fallback.
+- `unknown`: not enough evidence, or only one side of the public-key pair was found.
 
 A protocol, hash, or symmetric algorithm does not establish a public-key level. HQC and FN-DSA are candidates, not final standards.
 

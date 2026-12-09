@@ -1,7 +1,5 @@
 package algorithm
 
-import "github.com/rodela-ai/rodelacheck/internal/check"
-
 type Family string
 
 const (
@@ -63,21 +61,6 @@ func (s Status) RiskRank() int {
 		return 1
 	default:
 		return 0
-	}
-}
-
-func (s Status) Severity() check.Severity {
-	switch s {
-	case StatusQuantumBroken, StatusClassicallyBroken:
-		return check.SeverityCritical
-	case StatusClassical, StatusDeprecated:
-		return check.SeverityHigh
-	case StatusWeakened:
-		return check.SeverityMedium
-	case StatusCandidate, StatusUnknown:
-		return check.SeverityLow
-	default:
-		return check.SeverityInfo
 	}
 }
 

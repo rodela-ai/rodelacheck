@@ -42,7 +42,7 @@ packaging/chocolatey/
     <projectUrl>https://github.com/rodela-ai/rodelacheck</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <description>Post-quantum readiness scanner for Git repositories and Linux supply chains.</description>
+    <description>Algorithm-centric post-quantum readiness scanner for source, configuration and Git repositories.</description>
     <tags>pqc post-quantum security scanner git linux</tags>
   </metadata>
   <files>

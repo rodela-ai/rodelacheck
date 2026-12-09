@@ -115,3 +115,24 @@ func TestEvaluateMixedSignaturesIsLevel2(t *testing.T) {
 		t.Fatalf("unexpected verdict: %+v", verdict)
 	}
 }
+
+func TestEvaluateKEXOnlyIsUnknown(t *testing.T) {
+	verdict := Evaluate([]Occurrence{occurrence(FamilyKEM, StatusPQC, EvidenceDirect)})
+	if verdict.Known {
+		t.Fatalf("KEX without signatures must be unknown: %+v", verdict)
+	}
+}
+
+func TestEvaluateSignatureOnlyPQCIsUnknown(t *testing.T) {
+	verdict := Evaluate([]Occurrence{occurrence(FamilySignature, StatusPQC, EvidenceDirect)})
+	if verdict.Known {
+		t.Fatalf("PQC signature without KEX must be unknown: %+v", verdict)
+	}
+}
+
+func TestEvaluateSignatureOnlyClassicalIsLevel0(t *testing.T) {
+	verdict := Evaluate([]Occurrence{occurrence(FamilySignature, StatusQuantumBroken, EvidenceDirect)})
+	if !verdict.Known || verdict.Level != 0 {
+		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}

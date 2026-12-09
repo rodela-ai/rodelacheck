@@ -49,7 +49,10 @@ archives:
     files:
       - LICENSE
       - README.md
-      - docs/*.md
+      - docs/install.md
+      - docs/extension-guide.md
+      - docs/data-format.md
+      - docs/algorithms.md
 
 checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
@@ -86,8 +89,8 @@ nfpms:
     homepage: "https://github.com/rodela-ai/rodelacheck"
     maintainer: "RODELA.AI <dev@rodela.ai>"
     description: |-
-      Post-quantum readiness scanner for Git repositories and Linux supply chains.
-      Detects TLS, SSH, PKI, dependencies and package signing without executing the scanned code.
+      Algorithm-centric post-quantum readiness scanner for Git repositories,
+      configuration and gateway definitions.
     license: MIT
     formats:
       - deb
@@ -105,13 +108,11 @@ nfpms:
         dst: /usr/share/doc/rodelacheck/README.md
       - src: ./docs/extension-guide.md
         dst: /usr/share/doc/rodelacheck/extension-guide.md
-      - src: ./docs/chocolatey-phase2.md
-        dst: /usr/share/doc/rodelacheck/chocolatey-phase2.md
 
 aurs:
   - name: rodelacheck-bin
     homepage: "https://github.com/rodela-ai/rodelacheck"
-    description: "Post-quantum readiness scanner for Git repositories and Linux supply chains."
+    description: "Algorithm-centric post-quantum readiness scanner for source, configuration and Git repositories."
     maintainers:
       - "RODELA.AI <dev@rodela.ai>"
     license: MIT

@@ -2,12 +2,47 @@ package report
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
-	"strings"
 
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 )
+
+var cbomFamilies = map[string]string{
+	"rsa":               "RSASSA-PSS",
+	"ecdsa":             "ECDSA",
+	"eddsa":             "EdDSA",
+	"dsa":               "DSA",
+	"dh":                "FFDH",
+	"ecdh":              "ECDH",
+	"x25519":            "ECDH",
+	"x448":              "ECDH",
+	"secp256r1":         "ECDH",
+	"secp384r1":         "ECDH",
+	"ml-kem":            "ML-KEM",
+	"ml-kem-512":        "ML-KEM",
+	"ml-kem-768":        "ML-KEM",
+	"ml-kem-1024":       "ML-KEM",
+	"hqc":               "HQC",
+	"ml-dsa":            "ML-DSA",
+	"ml-dsa-44":         "ML-DSA",
+	"ml-dsa-65":         "ML-DSA",
+	"ml-dsa-87":         "ML-DSA",
+	"fn-dsa":            "Falcon",
+	"slh-dsa":           "SLH-DSA",
+	"slh-dsa-128s":      "SLH-DSA",
+	"lms":               "LMS",
+	"xmss":              "XMSS",
+	"md5":               "MD5",
+	"sha-1":             "SHA-1",
+	"sha-256":           "SHA-2",
+	"sha-384":           "SHA-2",
+	"sha-512":           "SHA-2",
+	"3des":              "3DES",
+	"rc4":               "RC4",
+	"aes-128-gcm":       "AES",
+	"aes-256-gcm":       "AES",
+	"chacha20-poly1305": "ChaCha20",
+}
 
 type cbomDocument struct {
 	BOMFormat   string          `json:"bomFormat"`
@@ -41,9 +76,8 @@ type cbomCryptoProperties struct {
 }
 
 type cbomAlgorithmProperties struct {
-	AlgorithmFamily          string `json:"algorithmFamily"`
-	Primitive                string `json:"primitive"`
-	NISTQuantumSecurityLevel int    `json:"nistQuantumSecurityLevel,omitempty"`
+	AlgorithmFamily string `json:"algorithmFamily,omitempty"`
+	Primitive       string `json:"primitive"`
 }
 
 type cbomEvidence struct {
@@ -52,11 +86,19 @@ type cbomEvidence struct {
 
 type cbomOccurrence struct {
 	Location string `json:"location"`
+	Line     int    `json:"line,omitempty"`
 }
 
 func WriteCBOM(w io.Writer, report Report) error {
 	components := make([]cbomComponent, 0, len(report.Inventory))
 	for _, algorithmInfo := range report.Inventory {
+		if algorithmInfo.Family == algorithm.FamilyProtocol {
+			continue
+		}
+		family, ok := cbomFamilies[algorithmInfo.ID]
+		if !ok {
+			family = ""
+		}
 		component := cbomComponent{
 			Type:   "cryptographic-asset",
 			BOMRef: "algorithm:" + algorithmInfo.ID,
@@ -64,9 +106,8 @@ func WriteCBOM(w io.Writer, report Report) error {
 			CryptoProperties: cbomCryptoProperties{
 				AssetType: "algorithm",
 				AlgorithmProperties: cbomAlgorithmProperties{
-					AlgorithmFamily:          algorithmInfo.Name,
-					Primitive:                cbomPrimitive(algorithmInfo.Family),
-					NISTQuantumSecurityLevel: cbomSecurityLevel(algorithmInfo.Status),
+					AlgorithmFamily: family,
+					Primitive:       cbomPrimitive(algorithmInfo.Family),
 				},
 			},
 		}
@@ -75,7 +116,10 @@ func WriteCBOM(w io.Writer, report Report) error {
 			if occurrence.AlgorithmID != algorithmInfo.ID {
 				continue
 			}
-			occurrences = append(occurrences, cbomOccurrence{Location: occurrenceLocation(occurrence)})
+			occurrences = append(occurrences, cbomOccurrence{
+				Location: occurrenceLocation(occurrence),
+				Line:     occurrence.Line,
+			})
 		}
 		if len(occurrences) > 0 {
 			component.Evidence = &cbomEvidence{Occurrences: occurrences}
@@ -106,33 +150,27 @@ func cbomPrimitive(family algorithm.Family) string {
 	case algorithm.FamilySignature:
 		return "signature"
 	case algorithm.FamilyKeyExchange:
-		return "key-agreement"
+		return "key-agree"
 	case algorithm.FamilyHash:
 		return "hash"
 	case algorithm.FamilySymmetric:
 		return "block-cipher"
 	case algorithm.FamilyProtocol:
-		return "protocol"
+		return "other"
 	default:
-		return strings.ToLower(string(family))
+		return "unknown"
 	}
 }
 
-func cbomSecurityLevel(status algorithm.Status) int {
-	switch status {
-	case algorithm.StatusPQC:
-		return 3
-	case algorithm.StatusHybrid:
-		return 1
+// Keep this helper small and local: it is used only by the CBOM encoder and
+// the tests, and the valid values come from the CycloneDX 1.7 schema.
+func validCBOMPrimitive(value string) bool {
+	switch value {
+	case "drbg", "mac", "block-cipher", "stream-cipher", "signature", "hash",
+		"pke", "xof", "kdf", "key-agree", "kem", "ae", "combiner", "key-wrap",
+		"other", "unknown":
+		return true
 	default:
-		return 0
+		return false
 	}
-}
-
-func (d cbomDocument) String() string {
-	data, err := json.MarshalIndent(d, "", "  ")
-	if err != nil {
-		return fmt.Sprintf("cbom: %v", err)
-	}
-	return string(data)
 }

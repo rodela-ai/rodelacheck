@@ -8,7 +8,7 @@ Rodela Check is data-driven. The algorithm catalog and the detection patterns ar
 data/
   algorithms.yaml
   patterns/
-    patterns.yaml
+    code.yaml
 ```
 
 The directory must contain `algorithms.yaml` and at least one YAML file under `patterns/`.
@@ -76,7 +76,7 @@ A catalog and pattern set are valid when:
 1. the JSON Schema validates;
 2. every pattern references an existing algorithm;
 3. every algorithm has a primary reference;
-4. every pattern has a positive and negative fixture;
-5. the report and CBOM pass the schemas.
+4. every new pattern has a positive and negative fixture;
+5. the RPRS conformance suite passes for the core cases.
 
 RPRS 0.1 is the normative definition. The seed catalog and the standard live in the `rprs-catalog` repository.

@@ -167,6 +167,20 @@ func (p *PatternSet) Select(kind Kind, path string) []Pattern {
 	return out
 }
 
+func (p *PatternSet) Lookup(id string) (Pattern, bool) {
+	if p == nil {
+		return Pattern{}, false
+	}
+	for _, patterns := range p.byKind {
+		for _, pattern := range patterns {
+			if pattern.ID == id {
+				return pattern, true
+			}
+		}
+	}
+	return Pattern{}, false
+}
+
 func (p *PatternSet) IDs() []string {
 	if p == nil {
 		return nil
