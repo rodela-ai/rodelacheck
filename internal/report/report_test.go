@@ -70,7 +70,7 @@ func TestTextShowsLevelAndEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"RODELA CHECK", "LEVEL 0", "EVALUATED", "main.go:3:10", "quantum-broken", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels"} {
+	for _, want := range []string{"RODELA CHECK", "[ LEVEL 0 ]", "[ EVALUATED ]", "main.go:3:10", "[QUANTUM-BROKEN]", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels", "RPRS-0.1.md#41-status-semantics", "WHY", "GUIDE"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text output missing %q:\n%s", want, text)
 		}
@@ -83,7 +83,7 @@ func TestMarkdownGroupsByAlgorithm(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "## Inventory", "### `rsa`", "`main.go:3:10`", "## Coverage"} {
+	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "**Status guide:**", "RPRS-0.1.md#41-status-semantics", "## Inventory", "### [QUANTUM-BROKEN] RSA (`rsa`)", "**Why:**", "**Guide:**", "`main.go:3:10`", "## Coverage"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("markdown output missing %q:\n%s", want, text)
 		}
@@ -166,8 +166,14 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 			foundReference = true
 		}
 	}
-	if !foundReference {
-		t.Fatalf("missing standard reference: %+v", decoded.Metadata.Properties)
+	foundStatus := false
+	for _, property := range decoded.Metadata.Properties {
+		if property.Name == "rprs:status-reference" && property.Value == StandardStatusURL {
+			foundStatus = true
+		}
+	}
+	if !foundReference || !foundStatus {
+		t.Fatalf("missing standard references: %+v", decoded.Metadata.Properties)
 	}
 }
 

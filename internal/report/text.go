@@ -9,6 +9,8 @@ import (
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 )
 
+const textRuleWidth = 80
+
 type TextOptions struct {
 	Color bool
 }
@@ -28,36 +30,43 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 		root = "."
 	}
 
-	if _, err := fmt.Fprintf(w, "%s  %s\n", p.bold("RODELA CHECK"), report.Version); err != nil {
+	rule := textRule()
+	if _, err := fmt.Fprintln(w, rule); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "%s\n", p.bold("Post-quantum readiness report")); err != nil {
+	if _, err := fmt.Fprintf(w, "| %s  %s\n", p.bold("RODELA CHECK"), report.Version); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "Target      %s\n", sanitizeText(root)); err != nil {
+	if _, err := fmt.Fprintf(w, "| %s\n", p.bold("POST-QUANTUM READINESS REPORT")); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, rule); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[TARGET]", 13)), sanitizeText(root)); err != nil {
 		return err
 	}
 	if report.Profile != "" {
-		if _, err := fmt.Fprintf(w, "Profile     %s\n", sanitizeText(report.Profile)); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[PROFILE]", 13)), sanitizeText(report.Profile)); err != nil {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintf(w, "Standard    %s\n", standard.Label()); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STANDARD]", 13)), standard.Label()); err != nil {
 		return err
 	}
-	reference := standard.LevelsReference
-	if reference == "" {
-		reference = standard.Reference
-	}
-	if _, err := fmt.Fprintf(w, "Reference   %s\n", reference); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[LEVELS]", 13)), standard.LevelsReference); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(w); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STATUS]", 13)), standard.StatusReference); err != nil {
 		return err
 	}
-
-	levelText := fmt.Sprintf(" LEVEL %d  %s ", report.Level, strings.ToUpper(knownLabel(report.Known)))
-	if _, err := fmt.Fprintln(w, p.level(levelText)); err != nil {
+	if _, err := fmt.Fprintln(w, rule); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "  %s\n", p.level(fmt.Sprintf("[ LEVEL %d ]  [ %s ]", report.Level, strings.ToUpper(knownLabel(report.Known))))); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, rule); err != nil {
 		return err
 	}
 
@@ -79,32 +88,42 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 	return nil
 }
 
+func textRule() string {
+	return "+" + strings.Repeat("-", textRuleWidth-1)
+}
+
+func textSection(w io.Writer, p textPalette, title string) error {
+	_, err := fmt.Fprintf(w, "\n%s\n%s\n", p.bold("[ "+strings.ToUpper(title)+" ]"), textRule())
+	return err
+}
+
 func textSummary(w io.Writer, p textPalette, report Report) error {
-	if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Summary")); err != nil {
+	if err := textSection(w, p, "summary"); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  Files        %d listed, %d scanned, %d skipped\n", report.FilesListed, report.Coverage.FilesScanned, report.Coverage.FilesSkipped); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %d listed, %d scanned, %d skipped\n", p.label(padRight("[FILES]", 14)), report.FilesListed, report.Coverage.FilesScanned, report.Coverage.FilesSkipped); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  Occurrences  %d\n", len(report.Occurrences)); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %d\n", p.label(padRight("[OCCURRENCES]", 14)), len(report.Occurrences)); err != nil {
 		return err
 	}
 	if report.Baselined > 0 {
-		if _, err := fmt.Fprintf(w, "  Baselined    %d\n", report.Baselined); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s %d hidden by baseline\n", p.label(padRight("[BASELINED]", 14)), report.Baselined); err != nil {
 			return err
 		}
 	}
 	if len(report.ByStatus) == 0 {
-		if _, err := fmt.Fprintln(w, "  Statuses     none"); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s none\n", p.label(padRight("[STATUSES]", 14))); err != nil {
 			return err
 		}
 		return nil
 	}
-	if _, err := fmt.Fprintln(w, "  Statuses"); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s\n", p.label("[STATUSES]")); err != nil {
 		return err
 	}
 	for _, status := range orderedStatuses(report.ByStatus) {
-		if _, err := fmt.Fprintf(w, "    %-22s %d\n", p.status(status, status), report.ByStatus[status]); err != nil {
+		label := textStatusTag(status, 24)
+		if _, err := fmt.Fprintf(w, "    %s %d\n", p.status(status, label), report.ByStatus[status]); err != nil {
 			return err
 		}
 	}
@@ -112,22 +131,27 @@ func textSummary(w io.Writer, p textPalette, report Report) error {
 }
 
 func textInventory(w io.Writer, p textPalette, report Report) error {
-	if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Inventory")); err != nil {
+	if err := textSection(w, p, "inventory"); err != nil {
 		return err
 	}
 	if len(report.Inventory) == 0 {
-		if _, err := fmt.Fprintln(w, "  No algorithms found in the evaluated artifacts."); err != nil {
-			return err
-		}
-		return nil
+		_, err := fmt.Fprintln(w, "  No algorithms found in the evaluated artifacts.")
+		return err
 	}
 	counts := occurrenceCounts(report)
-	if _, err := fmt.Fprintf(w, "  %-20s %-14s %-12s %s\n", "STATUS", "FAMILY", "ALGORITHM", "COUNT"); err != nil {
+	if _, err := fmt.Fprintln(w, "  +------------------------+----------------+----------------------+-------+"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "  | %-22s | %-14s | %-20s | %5s |\n", "STATUS", "FAMILY", "ALGORITHM", "COUNT"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, "  +------------------------+----------------+----------------------+-------+"); err != nil {
 		return err
 	}
 	for _, algorithmInfo := range orderedInventory(report.Inventory) {
-		if _, err := fmt.Fprintf(w, "  %s %-14s %-12s %d\n",
-			p.status(string(algorithmInfo.Status), fmt.Sprintf("%-20s", sanitizeText(string(algorithmInfo.Status)))),
+		status := textStatusTag(string(algorithmInfo.Status), 22)
+		if _, err := fmt.Fprintf(w, "  | %s | %-14s | %-20s | %5d |\n",
+			p.status(string(algorithmInfo.Status), status),
 			sanitizeText(string(algorithmInfo.Family)),
 			sanitizeText(algorithmInfo.ID),
 			counts[algorithmInfo.ID],
@@ -135,33 +159,50 @@ func textInventory(w io.Writer, p textPalette, report Report) error {
 			return err
 		}
 	}
-	return nil
+	_, err := fmt.Fprintln(w, "  +------------------------+----------------+----------------------+-------+")
+	return err
 }
 
 func textFindings(w io.Writer, p textPalette, report Report) error {
-	if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Findings")); err != nil {
+	if err := textSection(w, p, "findings"); err != nil {
 		return err
 	}
 	if len(report.Occurrences) == 0 {
-		if _, err := fmt.Fprintln(w, "  No occurrences in the evaluated artifacts."); err != nil {
-			return err
-		}
-		return nil
+		_, err := fmt.Fprintln(w, "  No occurrences in the evaluated artifacts.")
+		return err
 	}
 	groups := occurrenceGroups(report)
+	first := true
 	for _, algorithmInfo := range orderedInventory(report.Inventory) {
 		occurrences := groups[algorithmInfo.ID]
 		if len(occurrences) == 0 {
 			continue
 		}
-		if _, err := fmt.Fprintf(w, "\n  %s  %s\n",
-			p.status(string(algorithmInfo.Status), strings.ToUpper(sanitizeText(string(algorithmInfo.Status)))),
+		status := textStatusTag(string(algorithmInfo.Status), 24)
+		if !first {
+			if _, err := fmt.Fprintln(w, textRule()); err != nil {
+				return err
+			}
+		}
+		first = false
+		if _, err := fmt.Fprintf(w, "| %s %s  (%d occurrences)\n",
+			p.status(string(algorithmInfo.Status), status),
 			p.bold(sanitizeText(algorithmInfo.Name)),
+			len(occurrences),
 		); err != nil {
 			return err
 		}
-		for _, occurrence := range occurrences {
-			if _, err := fmt.Fprintf(w, "    %s  %s/%s\n", sanitizeText(occurrenceLocation(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
+		if _, err := fmt.Fprintf(w, "| %-7s %s\n", p.label("WHY"), statusExplanation(algorithmInfo.Status)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "| %s %s\n", p.label(padRight("GUIDE", 7)), standardStatusReference(report)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(w, textRule()); err != nil {
+			return err
+		}
+		for index, occurrence := range occurrences {
+			if _, err := fmt.Fprintf(w, "  [%d] %s  [%s/%s]\n", index+1, sanitizeText(occurrenceLocation(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
 				return err
 			}
 			if occurrence.Evidence != "" {
@@ -170,12 +211,15 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 				}
 			}
 		}
+		if _, err := fmt.Fprintln(w); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func textCoverage(w io.Writer, p textPalette, report Report) error {
-	if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Coverage")); err != nil {
+	if err := textSection(w, p, "coverage"); err != nil {
 		return err
 	}
 	if len(report.Coverage.Kinds) == 0 {
@@ -186,7 +230,7 @@ func textCoverage(w io.Writer, p textPalette, report Report) error {
 		return err
 	}
 	for _, reason := range report.Coverage.NotEvaluated {
-		if _, err := fmt.Fprintf(w, "  Not evaluated: %s\n", sanitizeText(reason)); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s %s\n", p.label("[NOT EVALUATED]"), sanitizeText(reason)); err != nil {
 			return err
 		}
 	}
@@ -195,26 +239,65 @@ func textCoverage(w io.Writer, p textPalette, report Report) error {
 
 func textMessages(w io.Writer, p textPalette, report Report) error {
 	if len(report.Warnings) > 0 {
-		if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Warnings")); err != nil {
+		if err := textSection(w, p, "warnings"); err != nil {
 			return err
 		}
 		for _, message := range report.Warnings {
-			if _, err := fmt.Fprintf(w, "  %s\n", sanitizeText(message)); err != nil {
+			if _, err := fmt.Fprintf(w, "  [WARNING] %s\n", sanitizeText(message)); err != nil {
 				return err
 			}
 		}
 	}
 	if len(report.Errors) > 0 {
-		if _, err := fmt.Fprintf(w, "\n%s\n", p.bold("Errors")); err != nil {
+		if err := textSection(w, p, "errors"); err != nil {
 			return err
 		}
 		for _, message := range report.Errors {
-			if _, err := fmt.Fprintf(w, "  %s\n", sanitizeText(message)); err != nil {
+			if _, err := fmt.Fprintf(w, "  [ERROR] %s\n", sanitizeText(message)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+func textStatusTag(status string, width int) string {
+	label := "[" + strings.ToUpper(status) + "]"
+	return padRight(label, width)
+}
+
+func padRight(value string, width int) string {
+	if len(value) >= width {
+		return value
+	}
+	return value + strings.Repeat(" ", width-len(value))
+}
+
+func statusExplanation(status algorithm.Status) string {
+	switch status {
+	case algorithm.StatusPQC:
+		return "Post-quantum algorithm. It counts only when it is actually used for the relevant operation."
+	case algorithm.StatusHybrid:
+		return "Classical plus post-quantum. It is transitional, not pure post-quantum."
+	case algorithm.StatusClassical:
+		return "Classical public-key algorithm. Shor's algorithm breaks its underlying problem on a large quantum computer."
+	case algorithm.StatusQuantumBroken:
+		return "Quantum-broken public-key algorithm. It depends on factoring or discrete logarithms and is expected to fall to Shor."
+	case algorithm.StatusClassicallyBroken:
+		return "Broken by classical cryptanalysis. It is not post-quantum either."
+	case algorithm.StatusDeprecated:
+		return "Deprecated mechanism. It has no quantum resistance and should not be used."
+	case algorithm.StatusWeakened:
+		return "Weakened parameters. It offers less security than the normal construction and is not post-quantum."
+	case algorithm.StatusAcceptable:
+		return "Acceptable primitive for its own role, but it does not by itself provide post-quantum key establishment or signatures."
+	case algorithm.StatusCandidate:
+		return "Candidate post-quantum algorithm. It does not raise a readiness level until its standard is final."
+	case algorithm.StatusUnknown:
+		return "No sufficient evidence. Unknown is not the same as clean."
+	default:
+		return "The catalog does not define this status."
+	}
 }
 
 type textPalette struct {
@@ -230,6 +313,10 @@ func (p textPalette) paint(code, value string) string {
 
 func (p textPalette) bold(value string) string {
 	return p.paint("\x1b[1m", value)
+}
+
+func (p textPalette) label(value string) string {
+	return p.paint("\x1b[1;36m", value)
 }
 
 func (p textPalette) status(status string, value string) string {

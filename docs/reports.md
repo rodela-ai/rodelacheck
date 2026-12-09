@@ -8,7 +8,9 @@ Standard: Rodela Post-Quantum Security Verification Catalog Standard 0.1
 
 Levels and evidence: https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels
 
-The reference appears in the text header, the Markdown header, the JSON `standard` object, the PDF header, the SARIF properties, and the CBOM metadata.
+Why an algorithm is or is not post-quantum: https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#41-status-semantics-and-why-classical-is-not-post-quantum
+
+The levels reference and the status reference appear in the text header, the Markdown header, the JSON `standard` object, the PDF header, the SARIF properties, and the CBOM metadata.
 
 ## Formats
 
@@ -46,13 +48,13 @@ rodelacheck scan . --color never
 
 The text and PDF reports follow the same order:
 
-1. Header: tool, version, target, profile, standard reference.
-2. Level: readiness level and whether the evidence is known.
+1. Header: tool, version, target, profile, standard reference, levels guide and status guide.
+2. Level: readiness level and whether the evidence is known, in brackets.
 3. Summary: files, occurrences, baselined findings and status counts.
-4. Inventory: status, family, algorithm and occurrence count.
-5. Findings: algorithm group, location, confidence, evidence kind and evidence fragment.
+4. Inventory: a bordered table with status, family, algorithm and occurrence count.
+5. Findings: a delimited block per algorithm with the reason, the guide, and numbered locations with confidence and evidence.
 6. Coverage: evaluated kinds and reasons for not evaluating.
-7. Warnings and errors.
+7. Warnings and errors, marked with `[WARNING]` or `[ERROR]`.
 
 The JSON report exposes the same data as fields. The Markdown report uses the same order with headings and tables.
 

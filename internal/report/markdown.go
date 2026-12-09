@@ -25,6 +25,9 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintf(w, "**Standard:** [%s](%s)\n\n", standard.Label(), standard.LevelsReference); err != nil {
 		return err
 	}
+	if _, err := fmt.Fprintf(w, "**Status guide:** [Why an algorithm is or is not post-quantum](%s)\n\n", standardStatusReference(report)); err != nil {
+		return err
+	}
 	if _, err := fmt.Fprintln(w, "> Scanner evidence, not a certification. Review the coverage and the evidence before changing production systems."); err != nil {
 		return err
 	}
@@ -67,7 +70,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 	for _, status := range orderedStatuses(report.ByStatus) {
-		if _, err := fmt.Fprintf(w, "| %s | %d |\n", status, report.ByStatus[status]); err != nil {
+		if _, err := fmt.Fprintf(w, "| [%s] | %d |\n", strings.ToUpper(status), report.ByStatus[status]); err != nil {
 			return err
 		}
 	}
@@ -94,7 +97,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		}
 		counts := occurrenceCounts(report)
 		for _, algorithmInfo := range orderedInventory(report.Inventory) {
-			if _, err := fmt.Fprintf(w, "| `%s` | %s | %s | %d |\n", algorithmInfo.ID, algorithmInfo.Family, algorithmInfo.Status, counts[algorithmInfo.ID]); err != nil {
+			if _, err := fmt.Fprintf(w, "| `%s` | %s | [%s] | %d |\n", algorithmInfo.ID, algorithmInfo.Family, strings.ToUpper(string(algorithmInfo.Status)), counts[algorithmInfo.ID]); err != nil {
 				return err
 			}
 		}
@@ -119,7 +122,20 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		}
 		for _, id := range ids {
 			group := groups[id]
-			if _, err := fmt.Fprintf(w, "### `%s`\n\n", sanitizeText(id)); err != nil {
+			var info algorithm.Algorithm
+			for _, candidate := range report.Inventory {
+				if candidate.ID == id {
+					info = candidate
+					break
+				}
+			}
+			if _, err := fmt.Fprintf(w, "### [%s] %s (`%s`)\n\n", strings.ToUpper(string(info.Status)), sanitizeText(info.Name), sanitizeText(id)); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(w, "**Why:** %s\n\n", statusExplanation(info.Status)); err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(w, "**Guide:** [Status semantics](%s)\n\n", standardStatusReference(report)); err != nil {
 				return err
 			}
 			if _, err := fmt.Fprintln(w, "| Location | Evidence | Status | Confidence | Evidence kind | Context |"); err != nil {
@@ -132,7 +148,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 				if _, err := fmt.Fprintf(w, "| %s | %s | %s | %s | %s | %s |\n",
 					markdownCell(occurrenceLocation(occurrence)),
 					markdownCell(occurrence.Evidence),
-					occurrence.Status,
+					strings.ToUpper(string(occurrence.Status)),
 					occurrence.Confidence,
 					occurrence.EvidenceKind,
 					markdownCell(occurrence.Context),

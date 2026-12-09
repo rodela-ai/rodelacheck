@@ -183,7 +183,7 @@ func TestBaselineRecomputesVerdict(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("baselined classical scan should pass: exit %d stdout=%s stderr=%s", code, stdout, stderr)
 	}
-	if !strings.Contains(stdout, "LEVEL 0  UNKNOWN") {
+	if !strings.Contains(stdout, "[ LEVEL 0 ]  [ UNKNOWN ]") {
 		t.Fatalf("baseline must recompute the level: %s", stdout)
 	}
 	code, _, _ = run(t, "scan", dir, "--baseline", baseline, "--fail-on", "1")

@@ -38,7 +38,7 @@ rodelacheck version
 Download the `.deb` for your architecture from the [latest release](https://github.com/rodela-ai/rodelacheck/releases/latest), then install it:
 
 ```bash
-sudo dpkg -i rodelacheck_0.3.0_linux_amd64.deb
+sudo dpkg -i rodelacheck_0.3.1_linux_amd64.deb
 sudo apt-get -f install
 rodelacheck version
 ```
@@ -47,7 +47,7 @@ The signed APT repository is not published yet.
 
 ### Windows
 
-Download `rodelacheck_0.3.0_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.0_checksums.txt`, unzip it, and add the folder to `PATH`.
+Download `rodelacheck_0.3.1_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.1_checksums.txt`, unzip it, and add the folder to `PATH`.
 
 ## First scan
 
@@ -62,7 +62,7 @@ rodelacheck scan path/to/project
 rodelacheck scan --diff origin/main...HEAD
 
 # Scan a commit, tag, or branch without checkout
-rodelacheck scan --rev v0.3.0
+rodelacheck scan --rev v0.3.1
 ```
 
 The first scan needs the catalog:
@@ -88,9 +88,12 @@ rodelacheck scan . --format cbom --output cbom.json
 
 ## Read the result
 
-Every report includes a reference to RPRS 0.1, section 7, where the readiness levels and evidence rules are explained:
+Every report includes two references to RPRS 0.1:
 
-`https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels`
+- the readiness levels and evidence rules: `https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels`
+- the status semantics that explain why an algorithm is or is not post-quantum: `https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#41-status-semantics-and-why-classical-is-not-post-quantum`
+
+The text report uses square-bracket labels such as `[TARGET]`, `[LEVEL]`, `[STATUS]` and `[GUIDE]`, horizontal rules between sections, and bordered tables. Findings are numbered and grouped by algorithm, with a `WHY` line and a `GUIDE` link for each group.
 
 Each occurrence contains the algorithm, family, status, path, line, evidence, confidence, artifact type, and evidence kind.
 

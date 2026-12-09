@@ -158,6 +158,7 @@ func WriteSARIF(w io.Writer, report Report) error {
 			"standard":           standard.Label(),
 			"standard_reference": standard.Reference,
 			"levels_reference":   standard.LevelsReference,
+			"status_reference":   standard.StatusReference,
 		},
 	}
 	return json.NewEncoder(w).Encode(sarifLog{

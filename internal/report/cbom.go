@@ -147,6 +147,7 @@ func WriteCBOM(w io.Writer, report Report) error {
 			Properties: []cbomProperty{
 				{Name: "rprs:standard", Value: standard.Label()},
 				{Name: "rprs:levels-reference", Value: standard.LevelsReference},
+				{Name: "rprs:status-reference", Value: standard.StatusReference},
 			},
 		},
 		Components: components,
