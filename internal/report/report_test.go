@@ -55,7 +55,7 @@ func TestJSONIncludesInventoryAndLevel(t *testing.T) {
 		t.Fatalf("unexpected JSON: %v", decoded)
 	}
 	standard, ok := decoded["standard"].(map[string]any)
-	if !ok || standard["name"] != StandardName || standard["levels_reference"] != StandardLevelsURL {
+	if !ok || standard["name"] != StandardName || standard["levels_reference"] != StandardLevelsURL || standard["status_reference"] != StandardStatusURL {
 		t.Fatalf("unexpected standard reference: %v", decoded["standard"])
 	}
 	inventory, ok := decoded["inventory"].([]any)
