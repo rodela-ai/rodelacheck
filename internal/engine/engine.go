@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+	"sync/atomic"
 
 	"github.com/rodela-ai/rodelacheck/internal/check"
 	"github.com/rodela-ai/rodelacheck/internal/source"
@@ -85,6 +86,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 
 	jobs := make(chan job, workers*2)
 	results := make(chan workerResult, workers*2)
+	var skipped int64
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
@@ -102,12 +104,12 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 				return
 			}
 			if len(opts.Ignore) > 0 && ignore.Match(ref.Path) {
-				result.FilesSkipped++
+				atomic.AddInt64(&skipped, 1)
 				continue
 			}
 			applicable := applicableChecks(scheduledChecks, ref.Path)
 			if len(applicable) == 0 {
-				result.FilesSkipped++
+				atomic.AddInt64(&skipped, 1)
 				continue
 			}
 			select {
@@ -128,6 +130,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		result.FilesSkipped += worker.skipped
 		result.Errors = append(result.Errors, worker.errors...)
 	}
+	result.FilesSkipped += int(atomic.LoadInt64(&skipped))
 	check.SortFindings(result.Findings)
 	sort.Strings(result.Errors)
 	if err := ctx.Err(); err != nil {
