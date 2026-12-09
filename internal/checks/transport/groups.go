@@ -9,7 +9,8 @@ import (
 )
 
 var groupsDirective = regexp.MustCompile(`(?i)^\s*(?:ssl_ecdh_curve\b|ssl_conf_command\s+(?:Curves|Groups)\b|SSLOpenSSLConfCmd\s+(?:Curves|Groups)\b|ssl-default-bind-curves\b|CurvePreferences\s*[:=]|(?:Curves|Groups)\s*=)`)
-var curvesKey = regexp.MustCompile(`(?i)(?:^|[{,\s])["']?(?:curves|ecdh_curves)["']?\s*:`)
+var curvesKey = regexp.MustCompile(`(?i)^\s*["']?(?:curves|ecdh_curves)["']?[ \t]*:`)
+var compactCurvesKey = regexp.MustCompile(`(?i)(?:^|[{,])[ \t]*["'](?:curves|ecdh_curves)["'][ \t]*:`)
 
 type groupsCheck struct {
 	meta check.Metadata
@@ -29,16 +30,17 @@ func (c *groupsCheck) Meta() check.Metadata { return c.meta }
 
 func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding, error) {
 	lines := strings.Split(string(in.Content), "\n")
+	offsets := make([]int, len(lines)+1)
+	for i, line := range lines {
+		offsets[i+1] = offsets[i] + len(line) + 1
+	}
 	var findings []check.Finding
 	seen := make(map[int]bool)
-	offset := 0
 	for i, raw := range lines {
 		if err := ctx.Err(); err != nil {
 			return findings, err
 		}
 		line := strings.TrimSuffix(raw, "\r")
-		start := offset
-		offset += len(raw) + 1
 		clean := stripInlineComment(line)
 		trimmed := strings.TrimSpace(clean)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -50,6 +52,9 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 		if match := curvesKey.FindStringIndex(clean); match != nil {
 			value = strings.TrimSpace(clean[match[1]:])
 			explicit = true
+		} else if match := compactCurvesKey.FindStringIndex(clean); match != nil {
+			value = strings.TrimSpace(clean[match[1]:])
+			explicit = true
 		} else if match := groupsDirective.FindStringIndex(clean); match != nil {
 			value = strings.TrimSpace(strings.TrimLeft(clean[match[1]:], ":= "))
 			explicit = true
@@ -57,10 +62,13 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 		if !explicit {
 			continue
 		}
+		endLine := i
 		if strings.HasSuffix(strings.TrimSpace(value), "\\") {
-			value = collectBackslash(lines, i, value)
-		} else if needsContinuation(value) {
-			value = collectContinuation(lines, i, leadingSpaces(clean), value)
+			value, endLine = collectBackslash(lines, i, value)
+		} else if needsBracketContinuation(value) {
+			value, endLine = collectBracket(lines, i, value)
+		} else if strings.TrimSpace(value) == "" {
+			value, endLine = collectIndented(lines, i, leadingSpaces(clean), value)
 		}
 		if !looksLikeTLSGroups(value) || containsMLKEM(value) {
 			continue
@@ -69,42 +77,49 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 			continue
 		}
 		seen[i] = true
-		findings = append(findings, check.MakeFinding(c.meta, in, start, start+len(line), "Explicit TLS group list without hybrid ML-KEM.", c.meta.Confidence))
+		start := offsets[i]
+		end := offsets[endLine] + len(lines[endLine])
+		findings = append(findings, check.MakeFinding(c.meta, in, start, end, "Explicit TLS group list without hybrid ML-KEM.", c.meta.Confidence))
 	}
 	return findings, nil
 }
 
-func needsContinuation(value string) bool {
+func needsBracketContinuation(value string) bool {
 	value = strings.TrimSpace(value)
-	if value == "" || value == "[" || value == "{" {
-		return true
-	}
-	if strings.HasSuffix(value, "[") || strings.HasSuffix(value, "{") {
-		return true
-	}
-	if strings.Contains(value, "[") && !strings.Contains(value, "]") {
-		return true
-	}
-	if strings.Contains(value, "{") && !strings.Contains(value, "}") {
-		return true
-	}
-	return false
+	return strings.Count(value, "[") > strings.Count(value, "]") || strings.Count(value, "{") > strings.Count(value, "}")
 }
 
-func collectBackslash(lines []string, index int, initial string) string {
+func collectBackslash(lines []string, index int, initial string) (string, int) {
 	value := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(initial), "\\"))
+	end := index
 	for j := index + 1; j < len(lines) && j <= index+20; j++ {
 		next := strings.TrimSpace(stripInlineComment(lines[j]))
 		value += " " + strings.TrimSuffix(next, "\\")
+		end = j
 		if !strings.HasSuffix(next, "\\") {
 			break
 		}
 	}
-	return value
+	return value, end
 }
 
-func collectContinuation(lines []string, index, keyIndent int, initial string) string {
+func collectBracket(lines []string, index int, initial string) (string, int) {
 	value := initial
+	end := index
+	for j := index + 1; j < len(lines) && j <= index+20; j++ {
+		next := strings.TrimSpace(stripInlineComment(lines[j]))
+		value += " " + next
+		end = j
+		if !needsBracketContinuation(value) {
+			break
+		}
+	}
+	return value, end
+}
+
+func collectIndented(lines []string, index, keyIndent int, initial string) (string, int) {
+	value := initial
+	end := index
 	for j := index + 1; j < len(lines) && j <= index+20; j++ {
 		next := strings.TrimSuffix(lines[j], "\r")
 		clean := stripInlineComment(next)
@@ -117,11 +132,12 @@ func collectContinuation(lines []string, index, keyIndent int, initial string) s
 			break
 		}
 		value += " " + trimmed
+		end = j
 		if strings.Contains(trimmed, "]") || strings.Contains(trimmed, "}") {
 			break
 		}
 	}
-	return value
+	return value, end
 }
 
 func stripInlineComment(line string) string {

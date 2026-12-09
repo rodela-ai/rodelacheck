@@ -95,6 +95,9 @@ func TestTransportGroupsMultilineAndEdgeCases(t *testing.T) {
 		{"backslash continuation", "nginx.conf", "ssl_ecdh_curve \\\n  X25519:secp256r1;\n", true},
 		{"flow array multiline hybrid", "caddy.json", "\"curves\": [\"X25519\",\n  \"X25519MLKEM768\"]\n", false},
 		{"flow array multiline classical", "caddy.json", "\"curves\": [\"X25519\",\n  \"secp256r1\"]\n", true},
+		{"flow array same indent hybrid", "caddy.json", "\"curves\": [\"X25519\",\n\"X25519MLKEM768\"]\n", false},
+		{"flow array same indent classical", "caddy.json", "\"curves\": [\"X25519\",\n\"secp256r1\"]\n", true},
+		{"description string", "caddy.json", `{"description": "foo ecdh_curves: X25519"}\n`, false},
 		{"blank and comment before list", "envoy.yaml", "ecdh_curves:\n\n  # groups\n  - X25519MLKEM768\n  - X25519\n", false},
 		{"compact ecdh_curves classical", "caddy.json", `{"ecdh_curves":["X25519"]}\n`, true},
 		{"compact ecdh_curves hybrid", "caddy.json", `{"ecdh_curves":["X25519MLKEM768"]}\n`, false},
@@ -110,6 +113,27 @@ func TestTransportGroupsMultilineAndEdgeCases(t *testing.T) {
 		if !tc.want && len(findings) > 0 {
 			t.Errorf("%s: unexpected finding: %+v", tc.name, findings)
 		}
+	}
+}
+
+func TestTransportGroupsEvidenceIncludesList(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("transport.groups_no_mlkem")
+	if !ok {
+		t.Fatal("transport.groups_no_mlkem not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{Path: "envoy.yaml", Content: []byte("ecdh_curves:\n  - X25519\n  - secp256r1\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("got %d findings, want 1", len(findings))
+	}
+	if !strings.Contains(findings[0].Evidence, "X25519") || !strings.Contains(findings[0].Evidence, "secp256r1") {
+		t.Fatalf("evidence does not include the list: %q", findings[0].Evidence)
 	}
 }
 
@@ -217,6 +241,32 @@ func TestImageEvidenceStopsAtLine(t *testing.T) {
 			if strings.Contains(finding.Evidence, "legacy") {
 				t.Fatalf("%s: evidence leaked the next line: %q", tc.id, finding.Evidence)
 			}
+		}
+	}
+}
+
+func TestImageDoesNotCrossLines(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id      string
+		content string
+	}{
+		{"deps.node_old", "image: ubuntu\nlegacy:\nnode:20\n"},
+		{"deps.java_old", "image: ubuntu\nlegacy:\nopenjdk:17\n"},
+	} {
+		c, ok := registry.Get(tc.id)
+		if !ok {
+			t.Fatalf("%s not registered", tc.id)
+		}
+		findings, err := c.Run(context.Background(), check.Input{Path: "docker-compose.yml", Content: []byte(tc.content)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(findings) != 0 {
+			t.Fatalf("%s: unexpected cross-line finding: %+v", tc.id, findings)
 		}
 	}
 }
