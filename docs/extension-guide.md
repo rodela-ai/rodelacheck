@@ -4,7 +4,7 @@ Rodela Check is extended with data, not with compiled plugins. The engine is fix
 
 ## Add an algorithm
 
-1. Add an entry to the public Rodela catalog, `algorithms.yaml`.
+1. Propose the catalog change to Rodela; the public catalog is read-only and does not accept public pull requests.
 2. Include at least one primary reference.
 3. Use one of the statuses defined in RPRS 0.1.
 4. Run `go test ./...` in this repository.

@@ -79,7 +79,7 @@ If the tool cannot determine an algorithm, it does not invent one. The coverage 
 
 A catalog and pattern set are valid when:
 
-1. the JSON Schema validates;
+1. the catalog contract in RPRS 0.1 validates;
 2. every pattern references an existing algorithm;
 3. every algorithm has a primary reference;
 4. every new pattern has a positive and negative fixture;
