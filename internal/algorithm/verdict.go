@@ -39,6 +39,38 @@ type Verdict struct {
 	ByStatus map[Status]int `json:"by_status"`
 }
 
+type capability struct {
+	pqc       bool
+	hybrid    bool
+	classical bool
+	broken    bool
+}
+
+func (c *capability) observe(status Status) {
+	switch status {
+	case StatusPQC:
+		c.pqc = true
+	case StatusHybrid:
+		c.hybrid = true
+	case StatusQuantumBroken, StatusClassicallyBroken:
+		c.broken = true
+	default:
+		c.classical = true
+	}
+}
+
+func (c capability) hasPQC() bool {
+	return c.pqc || c.hybrid
+}
+
+func (c capability) purePQC() bool {
+	return c.pqc && !c.hybrid && !c.classical && !c.broken
+}
+
+func (c capability) hasClassicalFallback() bool {
+	return c.classical || c.broken
+}
+
 func SortOccurrences(occurrences []Occurrence) {
 	sort.SliceStable(occurrences, func(i, j int) bool {
 		a, b := occurrences[i], occurrences[j]
@@ -75,110 +107,50 @@ func Evaluate(occurrences []Occurrence) Verdict {
 	if len(direct) == 0 {
 		return verdict
 	}
-	verdict.Known = true
 
-	kexStatus, hasKEX := aggregateKEX(direct)
-	sigStatus, hasSig := aggregateSignatures(direct)
+	var kex, sig capability
+	hasKEX := false
+	hasSig := false
+	for _, occurrence := range direct {
+		switch occurrence.Family {
+		case FamilyKEM, FamilyKeyExchange:
+			kex.observe(occurrence.Status)
+			hasKEX = true
+		case FamilySignature:
+			sig.observe(occurrence.Status)
+			hasSig = true
+		}
+	}
 	if !hasKEX && !hasSig {
-		verdict.Known = false
 		return verdict
 	}
+	verdict.Known = true
 
-	if hasKEX {
-		switch kexStatus {
-		case statusClassical:
-			verdict.Level = 0
-			return verdict
-		case statusHybrid:
-			if !hasSig {
-				verdict.Level = 1
-				return verdict
-			}
-			if sigStatus == statusPQC || sigStatus == statusHybrid {
+	switch {
+	case hasKEX && !kex.hasPQC():
+		verdict.Level = 0
+	case !hasKEX && hasSig && !sig.hasPQC():
+		verdict.Level = 0
+	case hasKEX && kex.hasPQC():
+		if !hasSig {
+			if kex.purePQC() {
 				verdict.Level = 2
 			} else {
 				verdict.Level = 1
 			}
 			return verdict
-		case statusPQC:
-			if !hasSig {
-				verdict.Level = 2
-				return verdict
-			}
-			switch sigStatus {
-			case statusPQC:
+		}
+		if sig.hasPQC() {
+			if kex.purePQC() && sig.purePQC() && !kex.hasClassicalFallback() && !sig.hasClassicalFallback() {
 				verdict.Level = 3
-			case statusHybrid:
+			} else {
 				verdict.Level = 2
-			default:
-				verdict.Level = 1
 			}
-			return verdict
-		}
-	}
-	if hasSig {
-		if sigStatus == statusPQC {
-			verdict.Level = 2
 		} else {
-			verdict.Level = 0
+			verdict.Level = 1
 		}
+	case !hasKEX && hasSig && sig.hasPQC():
+		verdict.Level = 2
 	}
 	return verdict
-}
-
-type aggregateStatus int
-
-const (
-	statusUnknown aggregateStatus = iota
-	statusClassical
-	statusHybrid
-	statusPQC
-)
-
-func aggregateKEX(occurrences []Occurrence) (aggregateStatus, bool) {
-	result := statusPQC
-	found := false
-	for _, occurrence := range occurrences {
-		if occurrence.Family != FamilyKEM && occurrence.Family != FamilyKeyExchange {
-			continue
-		}
-		found = true
-		switch occurrence.Status {
-		case StatusPQC:
-			if result == statusUnknown {
-				result = statusPQC
-			}
-		case StatusHybrid:
-			if result == statusPQC {
-				result = statusHybrid
-			}
-		default:
-			result = statusClassical
-		}
-	}
-	return result, found
-}
-
-func aggregateSignatures(occurrences []Occurrence) (aggregateStatus, bool) {
-	result := statusPQC
-	found := false
-	for _, occurrence := range occurrences {
-		if occurrence.Family != FamilySignature {
-			continue
-		}
-		found = true
-		switch occurrence.Status {
-		case StatusPQC:
-			if result == statusUnknown {
-				result = statusPQC
-			}
-		case StatusHybrid:
-			if result == statusPQC {
-				result = statusHybrid
-			}
-		default:
-			result = statusClassical
-		}
-	}
-	return result, found
 }

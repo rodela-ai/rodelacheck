@@ -87,8 +87,8 @@ The evidence kinds are:
 The readiness levels are:
 
 - `0`: classical or quantum-broken key establishment, or only classical signatures.
-- `1`: hybrid or post-quantum key establishment with classical signatures.
-- `2`: hybrid or post-quantum key establishment and signatures.
+- `1`: at least one hybrid or post-quantum key establishment, with classical signatures. A classical fallback may remain.
+- `2`: hybrid or post-quantum key establishment and at least one hybrid or post-quantum signature. A classical fallback may remain.
 - `3`: post-quantum key establishment and signatures, with no classical fallback and evidence of agility.
 - `unknown`: no direct public-key evidence.
 

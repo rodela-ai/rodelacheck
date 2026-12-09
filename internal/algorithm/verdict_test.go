@@ -93,3 +93,25 @@ func TestEvaluatePQCKEXWithClassicalSignatureIsLevel1(t *testing.T) {
 		t.Fatalf("unexpected verdict: %+v", verdict)
 	}
 }
+
+func TestEvaluateHybridWithClassicalFallbackIsNotLevel0(t *testing.T) {
+	verdict := Evaluate([]Occurrence{
+		occurrence(FamilyKEM, StatusHybrid, EvidenceDirect),
+		occurrence(FamilyKeyExchange, StatusClassical, EvidenceDirect),
+		occurrence(FamilySignature, StatusPQC, EvidenceDirect),
+	})
+	if !verdict.Known || verdict.Level != 2 {
+		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}
+
+func TestEvaluateMixedSignaturesIsLevel2(t *testing.T) {
+	verdict := Evaluate([]Occurrence{
+		occurrence(FamilyKEM, StatusPQC, EvidenceDirect),
+		occurrence(FamilySignature, StatusPQC, EvidenceDirect),
+		occurrence(FamilySignature, StatusQuantumBroken, EvidenceDirect),
+	})
+	if !verdict.Known || verdict.Level != 2 {
+		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}
