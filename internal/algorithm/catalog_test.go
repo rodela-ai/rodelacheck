@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rodela-ai/rodelacheck/data"
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
 
-func TestCatalogLoadsEmbedded(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+func TestCatalogLoadsTestdata(t *testing.T) {
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestCatalogLoadsEmbedded(t *testing.T) {
 }
 
 func TestCatalogUnknownReturnsFalse(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

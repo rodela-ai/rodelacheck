@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
 
 func writeFile(t *testing.T, dir, name, content string) {
@@ -21,6 +23,13 @@ func writeFile(t *testing.T, dir, name, content string) {
 
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
+	if os.Getenv("RODELACHECK_CACHE") == "" {
+		dir := t.TempDir()
+		if err := testdata.Write(dir); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("RODELACHECK_CACHE", dir)
+	}
 	var stdout, stderr bytes.Buffer
 	code := Run(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
@@ -147,5 +156,17 @@ func TestScanColorAndPDF(t *testing.T) {
 	code, stdout, stderr = run(t, "scan", dir, "--format", "md", "--fail-on", "none")
 	if code != 0 || !strings.Contains(stdout, "## Inventory") {
 		t.Fatalf("md alias failed: exit %d stdout=%q stderr=%s", code, stdout, stderr)
+	}
+}
+
+func TestOutputDashIsStdout(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "main.go", "package main\nimport \"crypto/rsa\"\n")
+	code, stdout, stderr := run(t, "scan", dir, "--output", "-", "--format", "json", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, `"schema_version": "3"`) {
+		t.Fatalf("unexpected output: %s", stdout)
 	}
 }

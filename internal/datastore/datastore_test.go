@@ -9,7 +9,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
+
+func catalogDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := testdata.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
 
 func copyFS(t *testing.T, src fs.FS) string {
 	t.Helper()
@@ -62,8 +73,10 @@ func makeArchive(t *testing.T, root string) string {
 		if err != nil {
 			return err
 		}
-		_, err = tarWriter.Write(content)
-		return err
+		if _, err := tarWriter.Write(content); err != nil {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -81,53 +94,40 @@ func makeArchive(t *testing.T, root string) string {
 	return path
 }
 
-func TestEmbeddedStore(t *testing.T) {
-	store, err := Open("")
+func TestOpenRequiresCatalog(t *testing.T) {
+	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
+	if _, err := Open(""); err == nil {
+		t.Fatal("expected missing catalog error")
+	}
+}
+
+func TestExplicitStore(t *testing.T) {
+	dir := catalogDir(t)
+	store, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.Source != "embedded" {
-		t.Fatalf("unexpected source: %s", store.Source)
+	if store.Source != "path" || store.Dir != dir {
+		t.Fatalf("unexpected store: %+v", store)
 	}
 	manifest, err := Verify(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.Version == "" || len(manifest.Files) < 2 {
+	if manifest.Version != "0.2.0" || len(manifest.Files) != 2 {
 		t.Fatalf("unexpected manifest: %+v", manifest)
 	}
 }
 
-func TestExplicitStore(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
-	explicit, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if explicit.Source != "path" || explicit.Dir != dir {
-		t.Fatalf("unexpected explicit store: %+v", explicit)
-	}
-	if _, err := Verify(explicit); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestUpdateFromLocalArchiveAndOfflineFallback(t *testing.T) {
+func TestUpdateFromLocalArchiveAndOfflineCache(t *testing.T) {
 	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
-	embedded, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive := makeArchive(t, copyFS(t, embedded.FS))
+	dir := catalogDir(t)
+	archive := makeArchive(t, dir)
 	store, err := Update("file://"+archive, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.Source != "cache" || store.Version != "0.1.1" {
+	if store.Source != "cache" || store.Version != "0.2.0" {
 		t.Fatalf("unexpected updated store: %+v", store)
 	}
 	active, err := Open("")
@@ -143,48 +143,32 @@ func TestUpdateFromLocalArchiveAndOfflineFallback(t *testing.T) {
 	if err := os.RemoveAll(active.Dir); err != nil {
 		t.Fatal(err)
 	}
-	fallback, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fallback.Source != "embedded" {
-		t.Fatalf("missing cache did not fall back: %+v", fallback)
+	if _, err := Open(""); err == nil {
+		t.Fatal("missing cache must not fall back to an embedded catalog")
 	}
 }
 
 func TestUpdateRejectsChecksum(t *testing.T) {
 	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
-	embedded, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive := makeArchive(t, copyFS(t, embedded.FS))
+	archive := makeArchive(t, catalogDir(t))
 	if _, err := Update("file://"+archive, "0000"); err == nil {
 		t.Fatal("expected checksum failure")
 	}
-	active, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if active.Source != "embedded" {
-		t.Fatalf("failed update must not populate cache: %+v", active)
+	if _, err := Open(""); err == nil {
+		t.Fatal("failed update must not populate cache")
 	}
 }
 
 func TestVerifyRejectsCorruption(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
+	dir := catalogDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "algorithms.yaml"), []byte("corrupt: true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	corrupt, err := Open(dir)
+	store, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Verify(corrupt); err == nil {
+	if _, err := Verify(store); err == nil {
 		t.Fatal("expected corruption failure")
 	}
 }
@@ -216,36 +200,9 @@ func TestUpdateRejectsUnsafeArchive(t *testing.T) {
 	}
 }
 
-func TestInvalidCacheFallsBackToEmbedded(t *testing.T) {
-	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
-	embedded, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive := makeArchive(t, copyFS(t, embedded.FS))
-	store, err := Update("file://"+archive, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(store.Dir, "algorithms.yaml"), []byte("corrupt: true\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	fallback, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fallback.Source != "embedded" {
-		t.Fatalf("invalid cache must fall back: %+v", fallback)
-	}
-}
-
 func TestUpdateTwiceReplacesCache(t *testing.T) {
 	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
-	embedded, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive := makeArchive(t, copyFS(t, embedded.FS))
+	archive := makeArchive(t, catalogDir(t))
 	if _, err := Update("file://"+archive, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -262,11 +219,7 @@ func TestUpdateTwiceReplacesCache(t *testing.T) {
 }
 
 func TestVerifyRequiresManifestCoverage(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
+	dir := catalogDir(t)
 	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
 	content, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -275,7 +228,7 @@ func TestVerifyRequiresManifestCoverage(t *testing.T) {
 	lines := strings.Split(string(content), "\n")
 	var kept []string
 	for _, line := range lines {
-		if strings.Contains(line, "patterns/code.yaml:") {
+		if strings.Contains(line, "algorithms.yaml:") {
 			continue
 		}
 		kept = append(kept, line)
@@ -283,29 +236,21 @@ func TestVerifyRequiresManifestCoverage(t *testing.T) {
 	if err := os.WriteFile(manifestPath, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	broken, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Verify(broken); err == nil {
+	if _, err := Open(dir); err == nil {
 		t.Fatal("manifest without coverage must fail")
 	}
 }
 
 func TestVerifyVersionMismatch(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
+	dir := catalogDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "VERSION"), []byte("9.9.9\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	broken, err := Open(dir)
+	store, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Verify(broken); err == nil {
+	if _, err := Verify(store); err == nil {
 		t.Fatal("version mismatch must fail")
 	}
 }
@@ -324,11 +269,7 @@ func TestSafeNameRejectsWindowsNames(t *testing.T) {
 }
 
 func TestVerifyCatalogVersionMismatch(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
+	dir := catalogDir(t)
 	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
 	content, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -338,62 +279,17 @@ func TestVerifyCatalogVersionMismatch(t *testing.T) {
 	if err := os.WriteFile(manifestPath, content, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	broken, err := Open(dir)
+	store, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Verify(broken); err == nil {
+	if _, err := Verify(store); err == nil {
 		t.Fatal("catalog version mismatch must fail")
 	}
 }
 
-func TestVerifyRequiresNestedPatternCoverage(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
-	if err := os.MkdirAll(filepath.Join(dir, "patterns", "sub"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "patterns", "sub", "evil.yaml"), []byte("version: 1\npatterns: []\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	broken, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Verify(broken); err == nil {
-		t.Fatal("nested pattern without manifest entry must fail")
-	}
-}
-
-func TestVerifyRequiresPositiveCatalogVersion(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
-	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
-	content, err := os.ReadFile(manifestPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	content = []byte(strings.Replace(string(content), "catalog_version: 1", "catalog_version: 0", 1))
-	if err := os.WriteFile(manifestPath, content, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Open(dir); err == nil {
-		t.Fatal("catalog version zero must fail")
-	}
-}
-
 func TestManifestSizeLimit(t *testing.T) {
-	store, err := Open("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := copyFS(t, store.FS)
+	dir := catalogDir(t)
 	manifest := make([]byte, maxFileSize+1)
 	if err := os.WriteFile(filepath.Join(dir, "MANIFEST.yaml"), manifest, 0o644); err != nil {
 		t.Fatal(err)

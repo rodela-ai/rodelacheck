@@ -4,13 +4,13 @@ Rodela Check is extended with data, not with compiled plugins. The engine is fix
 
 ## Add an algorithm
 
-1. Add an entry to `data/algorithms.yaml`.
+1. Add an entry to the public Rodela catalog, `algorithms.yaml`.
 2. Include at least one primary reference.
 3. Use one of the statuses defined in RPRS 0.1.
-4. Run `python3 tests/validate.py` in `rprs-catalog` or `go test ./...` in this repository.
+4. Run `go test ./...` in this repository.
 5. Add or update a fixture that exercises the new alias.
 
-The catalog is validated against `schema/algorithm-catalog.schema.json` in `rprs-catalog`. Do not add an algorithm that is not backed by a primary source. HQC and FN-DSA remain `candidate` until their FIPS standards are final.
+Do not add an algorithm that is not backed by a primary source. HQC and FN-DSA remain `candidate` until their FIPS standards are final.
 
 ## Add a detector
 
@@ -43,7 +43,7 @@ Every detector needs a positive and a negative fixture. A detector without both 
 
 ## Standard
 
-RPRS 0.1 is the normative definition. The seed catalog and the standard live in `rprs-catalog`. The product repository consumes a pinned catalog snapshot; it does not edit the standard.
+RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository. The product downloads the catalog; it does not embed it.
 
 ## Limits
 

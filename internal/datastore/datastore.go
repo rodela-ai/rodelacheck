@@ -19,7 +19,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/rodela-ai/rodelacheck/data"
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 )
 
@@ -67,11 +66,7 @@ func Open(explicit string) (Store, error) {
 			}
 		}
 	}
-	return openFS(data.FS, "embedded", "")
-}
-
-func Embedded() (Store, error) {
-	return openFS(data.FS, "embedded", "")
+	return Store{}, fmt.Errorf("catalog not found: run rodelacheck db update or pass --data")
 }
 
 func openFS(fsys fs.FS, source, dir string) (Store, error) {
@@ -146,29 +141,12 @@ func Verify(store Store) (Manifest, error) {
 	if strings.TrimSpace(string(version)) != manifest.Version {
 		return Manifest{}, fmt.Errorf("data manifest: VERSION does not match manifest version")
 	}
-	if err := fs.WalkDir(store.FS, "patterns", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".yaml") {
-			return nil
-		}
-		if _, ok := manifest.Files[name]; !ok {
-			return fmt.Errorf("data manifest: missing checksum for %s", name)
-		}
-		return nil
-	}); err != nil {
-		return Manifest{}, err
-	}
 	catalog, err := algorithm.LoadCatalogFS(store.FS, "algorithms.yaml")
 	if err != nil {
 		return Manifest{}, err
 	}
 	if catalog.Version != manifest.CatalogVersion {
 		return Manifest{}, fmt.Errorf("data manifest: catalog version does not match")
-	}
-	if _, err := algorithm.LoadPatternsFS(store.FS, "patterns", catalog); err != nil {
-		return Manifest{}, err
 	}
 	return manifest, nil
 }

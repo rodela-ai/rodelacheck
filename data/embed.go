@@ -2,7 +2,8 @@ package data
 
 import "embed"
 
-// FS contains the versioned algorithm catalog and detection patterns.
+// FS contains the detection patterns. The algorithm catalog is not embedded;
+// it is downloaded from the public RPRS catalog or supplied with --data.
 //
-//go:embed algorithms.yaml patterns/*.yaml MANIFEST.yaml VERSION
+//go:embed patterns/*.yaml
 var FS embed.FS

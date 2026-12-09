@@ -216,3 +216,22 @@ func TestTextStripsTerminalControlCharacters(t *testing.T) {
 		t.Fatalf("terminal control characters leaked:\n%s", buf.String())
 	}
 }
+
+func TestTextAndMarkdownStripProfileControlCharacters(t *testing.T) {
+	rep := sampleReport()
+	rep.Profile = "nist\x1b[31mPWNED\x1b[0m"
+	var text bytes.Buffer
+	if err := WriteText(&text, rep); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text.String(), "\x1b[") {
+		t.Fatalf("text profile leaked controls: %q", text.String())
+	}
+	var markdown bytes.Buffer
+	if err := WriteMarkdown(&markdown, rep); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(markdown.String(), "\x1b[") {
+		t.Fatalf("markdown profile leaked controls: %q", markdown.String())
+	}
+}

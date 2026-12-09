@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rodela-ai/rodelacheck/data"
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
 
 func TestCBOMUsesAllowedPrimitivesAndOmitsProtocols(t *testing.T) {
@@ -80,7 +80,7 @@ func TestCBOMFamilyValuesAreSchemaSafe(t *testing.T) {
 }
 
 func TestCBOMCoversEveryCatalogAlgorithm(t *testing.T) {
-	catalog, err := algorithm.LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := algorithm.LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

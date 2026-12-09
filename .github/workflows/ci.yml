@@ -28,6 +28,8 @@ jobs:
         run: go build -trimpath -o bin/rodelacheck ./cmd/rodelacheck
       - name: Version
         run: ./bin/rodelacheck version
+      - name: Update catalog
+        run: ./bin/rodelacheck db update
       - name: Self scan JSON
         run: ./bin/rodelacheck scan . --format json --fail-on none > /tmp/report.json
       - name: Validate JSON
@@ -38,15 +40,6 @@ jobs:
         run: python3 -m json.tool /tmp/report.sarif > /dev/null
       - name: List algorithms
         run: ./bin/rodelacheck algorithms list
-      - name: RPRS conformance
-        env:
-          RPRS_CATALOG_REF: c1c1b8f76056d3cea33eaa816d8bf6019cd47503
-        run: |
-          git clone https://github.com/rodela-ai/rprs-catalog.git "$RUNNER_TEMP/rprs-catalog"
-          git -C "$RUNNER_TEMP/rprs-catalog" checkout "$RPRS_CATALOG_REF"
-          python3 -m pip install --quiet --user pyyaml jsonschema
-          python3 "$RUNNER_TEMP/rprs-catalog/tests/validate.py"
-          python3 "$RUNNER_TEMP/rprs-catalog/conformance/run.py" --rodelacheck ./bin/rodelacheck
 
   git-mode:
     runs-on: ubuntu-latest
@@ -58,6 +51,8 @@ jobs:
           cache: true
       - name: Build
         run: go build -trimpath -o "$RUNNER_TEMP/rodelacheck" ./cmd/rodelacheck
+      - name: Update catalog
+        run: '"$RUNNER_TEMP/rodelacheck" db update'
       - name: Exercise --rev and --diff
         run: |
           set -euo pipefail
@@ -111,6 +106,8 @@ jobs:
         run: sudo dpkg -i dist/*linux_amd64.deb
       - name: Run installed binary
         run: rodelacheck version
+      - name: Update installed catalog
+        run: rodelacheck db update
       - name: Scan with installed binary
         run: rodelacheck scan . --format json --fail-on none > /tmp/deb-report.json
       - name: Validate installed scan

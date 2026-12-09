@@ -4,11 +4,11 @@ Rodela Check writes a structured report. The report is evidence, not a certifica
 
 ## Reference
 
-Standard: Rodela Post-Quantum Readiness Standard 0.1
+Standard: Rodela Post-Quantum Security Verification Catalog Standard 0.1
 
 Levels and evidence: https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels
 
-The reference appears in the text header, the Markdown header, the JSON `standard` object, the PDF header, and the SARIF properties.
+The reference appears in the text header, the Markdown header, the JSON `standard` object, the PDF header, the SARIF properties, and the CBOM metadata.
 
 ## Formats
 

@@ -1,21 +1,19 @@
 # Data format
 
-Rodela Check is data-driven. The algorithm catalog and the detection patterns are YAML files embedded in the binary. They can also be loaded with `--data <directory>`.
+Rodela Check is data-driven. The algorithm catalog is external and is downloaded from the public Rodela catalog. Detection patterns are part of the tool.
 
 ## Directory layout
 
 ```text
-data/
+catalog/
   MANIFEST.yaml
   VERSION
   algorithms.yaml
-  patterns/
-    code.yaml
 ```
 
-The directory must contain `MANIFEST.yaml`, `VERSION`, `algorithms.yaml` and at least one YAML file under `patterns/`.
+The catalog directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. A `patterns/*.yaml` directory is optional and overrides the embedded detection patterns.
 
-`MANIFEST.yaml` records the data version, the catalog version and the SHA256 of every data file. `rodelacheck db update` downloads, verifies and atomically installs a data package; `rodelacheck db verify` checks the active package. If the cache is absent or invalid, the embedded snapshot is used and scanning continues offline.
+`MANIFEST.yaml` records the catalog version and the SHA256 of every catalog file. `rodelacheck db update` downloads, verifies and atomically installs the catalog; `rodelacheck db verify` checks the active catalog. If the cache is absent or invalid, the scan fails with an instruction to update; there is no embedded catalog fallback. Detection patterns are embedded in the tool under MIT.
 
 ## Algorithm catalog
 
@@ -87,4 +85,4 @@ A catalog and pattern set are valid when:
 4. every new pattern has a positive and negative fixture;
 5. the RPRS conformance suite passes for the core cases.
 
-RPRS 0.1 is the normative definition. The seed catalog and the standard live in the `rprs-catalog` repository.
+RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository. Detection patterns and conformance fixtures are maintained privately.

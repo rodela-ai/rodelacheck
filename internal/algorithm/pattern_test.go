@@ -5,10 +5,11 @@ import (
 	"testing/fstest"
 
 	"github.com/rodela-ai/rodelacheck/data"
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
 
-func TestPatternsLoadEmbedded(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+func TestPatternsLoadData(t *testing.T) {
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestPatternsLoadEmbedded(t *testing.T) {
 }
 
 func TestPatternsRejectUnknownAlgorithm(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ patterns:
 }
 
 func TestPatternsRejectInvalidRegex(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ patterns:
 }
 
 func TestPatternsSelectByKindAndGlob(t *testing.T) {
-	catalog, err := LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

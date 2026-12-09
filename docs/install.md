@@ -7,7 +7,7 @@ Phase 1 channels:
 3. macOS and Linux with Homebrew.
 4. Windows with the release zip.
 
-Chocolatey is documented in `docs/chocolatey-phase2.md` and is not published in v0.3.0.
+Chocolatey is not published in v0.3.0.
 
 ## Debian and Ubuntu
 
@@ -99,6 +99,16 @@ gh attestation verify rodelacheck_0.3.0_linux_amd64.tar.gz \
 ```
 
 The Sigstore bundle covers the checksum file. The SLSA attestation covers the tar.gz archives; `.deb`, the Windows zip and the checksums are verified with SHA256. `gh attestation verify` requires a recent GitHub CLI with the `attestation` command; upgrade `gh` if the subcommand is missing. Sigstore and SLSA do not cover distribution packages after installation.
+
+## Before the first scan
+
+The algorithm catalog is not embedded. Download it once:
+
+```bash
+rodelacheck db update
+```
+
+After that, scans work offline from the local cache.
 
 ## Requirements
 

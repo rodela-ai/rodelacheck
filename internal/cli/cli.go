@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/rodela-ai/rodelacheck/data"
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/baseline"
 	"github.com/rodela-ai/rodelacheck/internal/config"
@@ -418,7 +420,11 @@ func loadStore(store datastore.Store) (*algorithm.Catalog, *algorithm.PatternSet
 	if err != nil {
 		return nil, nil, err
 	}
-	patterns, err := algorithm.LoadPatternsFS(store.FS, "patterns", catalog)
+	patternsFS := fs.FS(data.FS)
+	if _, err := fs.Stat(store.FS, "patterns"); err == nil {
+		patternsFS = store.FS
+	}
+	patterns, err := algorithm.LoadPatternsFS(patternsFS, "patterns", catalog)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -595,7 +601,7 @@ func normalizeScanArgs(args []string) []string {
 			if idx := strings.IndexByte(name, '='); idx >= 0 {
 				name = name[:idx]
 			}
-			if !boolFlags[name] && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			if !boolFlags[name] && i+1 < len(args) && (args[i+1] == "-" || !strings.HasPrefix(args[i+1], "-")) {
 				flags = append(flags, args[i+1])
 				i++
 			}

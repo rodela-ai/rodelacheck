@@ -54,6 +54,7 @@ archives:
       - docs/data-format.md
       - docs/algorithms.md
       - docs/reports.md
+      - THIRD_PARTY_NOTICES.md
 
 checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
@@ -105,12 +106,14 @@ nfpms:
     contents:
       - src: ./LICENSE
         dst: /usr/share/doc/rodelacheck/copyright
+      - src: ./THIRD_PARTY_NOTICES.md
+        dst: /usr/share/doc/rodelacheck/THIRD_PARTY_NOTICES.md
       - src: ./README.md
         dst: /usr/share/doc/rodelacheck/README.md
       - src: ./docs/extension-guide.md
         dst: /usr/share/doc/rodelacheck/extension-guide.md
       - src: ./docs/reports.md
-        dst: /usr/share/doc/rodelacheck/reports.md
+        dst: /usr/share/doc/rodelacheck/docs/reports.md
 
 aurs:
   - name: rodelacheck-bin

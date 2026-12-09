@@ -38,7 +38,7 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 		return err
 	}
 	if report.Profile != "" {
-		if _, err := fmt.Fprintf(w, "Profile     %s\n", report.Profile); err != nil {
+		if _, err := fmt.Fprintf(w, "Profile     %s\n", sanitizeText(report.Profile)); err != nil {
 			return err
 		}
 	}

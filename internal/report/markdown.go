@@ -35,7 +35,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 	if report.Profile != "" {
-		if _, err := fmt.Fprintf(w, "- Profile: `%s`\n", report.Profile); err != nil {
+		if _, err := fmt.Fprintf(w, "- Profile: `%s`\n", markdownInline(report.Profile)); err != nil {
 			return err
 		}
 	}
@@ -119,7 +119,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		}
 		for _, id := range ids {
 			group := groups[id]
-			if _, err := fmt.Fprintf(w, "### `%s`\n\n", id); err != nil {
+			if _, err := fmt.Fprintf(w, "### `%s`\n\n", sanitizeText(id)); err != nil {
 				return err
 			}
 			if _, err := fmt.Fprintln(w, "| Location | Evidence | Status | Confidence | Evidence kind | Context |"); err != nil {
@@ -156,7 +156,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 	for _, reason := range report.Coverage.NotEvaluated {
-		if _, err := fmt.Fprintf(w, "- Not evaluated: %s\n", reason); err != nil {
+		if _, err := fmt.Fprintf(w, "- Not evaluated: %s\n", markdownInline(reason)); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 			return err
 		}
 		for _, warning := range report.Warnings {
-			if _, err := fmt.Fprintf(w, "- %s\n", warning); err != nil {
+			if _, err := fmt.Fprintf(w, "- %s\n", markdownInline(warning)); err != nil {
 				return err
 			}
 		}
@@ -188,7 +188,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 			return err
 		}
 		for _, message := range report.Errors {
-			if _, err := fmt.Fprintf(w, "- %s\n", message); err != nil {
+			if _, err := fmt.Fprintf(w, "- %s\n", markdownInline(message)); err != nil {
 				return err
 			}
 		}
@@ -207,6 +207,14 @@ func occurrenceLocation(occurrence algorithm.Occurrence) string {
 		return fmt.Sprintf("%s:%d", occurrence.Path, occurrence.Line)
 	}
 	return fmt.Sprintf("%s:%d:%d", occurrence.Path, occurrence.Line, occurrence.Column)
+}
+
+func markdownInline(value string) string {
+	value = sanitizeText(value)
+	value = strings.ReplaceAll(value, "`", "'")
+	value = strings.ReplaceAll(value, "[", "\\[")
+	value = strings.ReplaceAll(value, "]", "\\]")
+	return value
 }
 
 func markdownCell(value string) string {

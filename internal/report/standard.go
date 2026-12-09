@@ -1,7 +1,7 @@
 package report
 
 const (
-	StandardName      = "Rodela Post-Quantum Readiness Standard"
+	StandardName      = "Rodela Post-Quantum Security Verification Catalog Standard"
 	StandardVersion   = "0.1"
 	StandardURL       = "https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md"
 	StandardLevelsURL = StandardURL + "#7-readiness-levels"

@@ -9,11 +9,12 @@ import (
 	"github.com/rodela-ai/rodelacheck/data"
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/source"
+	"github.com/rodela-ai/rodelacheck/internal/testdata"
 )
 
 func loadData(t *testing.T) (*algorithm.Catalog, *algorithm.PatternSet) {
 	t.Helper()
-	catalog, err := algorithm.LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, err := algorithm.LoadCatalogFS(testdata.FS, "algorithms.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

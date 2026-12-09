@@ -4,7 +4,7 @@ Rodela Check is an algorithm-centric post-quantum readiness scanner. It reads so
 
 It is not a certification. It is not a vulnerability scanner. It does not use dependency versions as evidence of algorithm usage.
 
-Rodela Check is the reference implementation of the Rodela Post-Quantum Readiness Standard, RPRS 0.1. The conformance cases live in `rprs-catalog/conformance`.
+Rodela Check is the reference implementation of the Rodela Post-Quantum Security Verification Catalog Standard, RPRS 0.1.
 
 ## What it does
 
@@ -47,7 +47,7 @@ The signed APT repository is not published yet.
 
 ### Windows
 
-Download `rodelacheck_0.3.0_windows_amd64.zip` from the latest release, verify the SHA256 with `checksums.txt`, unzip it, and add the folder to `PATH`.
+Download `rodelacheck_0.3.0_windows_amd64.zip` from the latest release, verify the SHA256 with `rodelacheck_0.3.0_checksums.txt`, unzip it, and add the folder to `PATH`.
 
 ## First scan
 
@@ -63,6 +63,13 @@ rodelacheck scan --diff origin/main...HEAD
 
 # Scan a commit, tag, or branch without checkout
 rodelacheck scan --rev v0.3.0
+```
+
+The first scan needs the catalog:
+
+```bash
+rodelacheck db update
+rodelacheck scan .
 ```
 
 The default output is text. It is colorized when stdout is a terminal. Use `--color auto`, `--color always` or `--color never` to control it.
@@ -160,9 +167,9 @@ exclude_algorithms:
 
 ## Data and updates
 
-The algorithm catalog and detection patterns are embedded in the binary as a pinned snapshot. They are also published as a versioned data package in `rprs-catalog`.
+The algorithm catalog is not embedded in the binary. It lives in the public Rodela catalog and is downloaded explicitly. Detection patterns are part of the tool.
 
-Update the local cache explicitly:
+Update the local catalog cache:
 
 ```bash
 rodelacheck db update
@@ -171,15 +178,15 @@ rodelacheck db info
 rodelacheck db verify
 ```
 
-`db update` downloads the archive, verifies `MANIFEST.yaml` and every file checksum, then replaces the cache atomically. Scans never download data. If the cache is absent or invalid, the embedded snapshot is used, so the tool works without network or after an interrupted update. Set `RODELACHECK_CACHE` to choose a different cache directory.
+`db update` downloads the catalog package, verifies `MANIFEST.yaml` and every file checksum, then replaces the cache atomically. Scans never download data. If the cache is absent or invalid, the scan fails with an instruction to update the catalog; there is no embedded catalog fallback. Set `RODELACHECK_CACHE` to choose a different cache directory.
 
-To use a pinned local copy without the cache:
+To use a pinned local catalog without the cache:
 
 ```bash
-rodelacheck scan . --data /path/to/data
+rodelacheck scan . --data /path/to/catalog
 ```
 
-The directory must contain `MANIFEST.yaml`, `VERSION`, `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
+The directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. If a `patterns/*.yaml` directory is present, it overrides the embedded detection patterns. Invalid data fails closed.
 
 ## Git mode
 

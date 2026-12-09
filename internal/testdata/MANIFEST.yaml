@@ -1,0 +1,5 @@
+version: "0.2.0"
+catalog_version: 1
+files:
+  VERSION: "1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9"
+  algorithms.yaml: "17d43612c40ad8d289dc6212db9c43a4aefb0bf7375cbd343811a8ff0140ceaa"
