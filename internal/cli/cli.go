@@ -204,7 +204,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		baselineFlag        = fs.String("baseline", "", "baseline file to suppress known occurrences")
 		writeBaselineFlag   = fs.String("write-baseline", "", "write current occurrences as a baseline file")
 		configFlag          = fs.String("config", "", "config file (default: rodelacheck.yaml in the scan root)")
-		dataFlag            = fs.String("data", "", "data directory with MANIFEST.yaml, algorithms.yaml and patterns/")
+		dataFlag            = fs.String("data", "", "catalog directory with MANIFEST.yaml, VERSION and algorithms.yaml")
 		excludeAlgoFlag     = fs.String("exclude-algorithms", "", "comma-separated algorithm IDs to exclude")
 		allFlag             = fs.Bool("all", false, "include untracked files in Git working-tree mode")
 		revFlag             = fs.String("rev", "", "scan a Git revision without checkout")
