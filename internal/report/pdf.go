@@ -177,7 +177,7 @@ func pdfFindings(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
 		for _, occurrence := range occurrences {
 			pdf.SetFont("Courier", "", 8)
 			pdf.SetTextColor(35, 50, 70)
-			pdf.MultiCell(0, 4, translate(occurrenceLocation(occurrence)), "", "L", false)
+			pdf.MultiCell(0, 4, translate(sanitizeText(occurrenceLocation(occurrence))), "", "L", false)
 			pdf.SetFont("Helvetica", "", 8)
 			pdf.SetTextColor(90, 102, 120)
 			if occurrence.Evidence != "" {

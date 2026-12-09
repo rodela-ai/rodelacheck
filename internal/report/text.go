@@ -34,7 +34,7 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 	if _, err := fmt.Fprintf(w, "%s\n", p.bold("Post-quantum readiness report")); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "Target      %s\n", root); err != nil {
+	if _, err := fmt.Fprintf(w, "Target      %s\n", sanitizeText(root)); err != nil {
 		return err
 	}
 	if report.Profile != "" {
@@ -126,10 +126,10 @@ func textInventory(w io.Writer, p textPalette, report Report) error {
 		return err
 	}
 	for _, algorithmInfo := range orderedInventory(report.Inventory) {
-		if _, err := fmt.Fprintf(w, "  %-20s %-14s %-12s %d\n",
-			p.status(string(algorithmInfo.Status), fmt.Sprintf("%-20s", algorithmInfo.Status)),
-			algorithmInfo.Family,
-			algorithmInfo.ID,
+		if _, err := fmt.Fprintf(w, "  %s %-14s %-12s %d\n",
+			p.status(string(algorithmInfo.Status), fmt.Sprintf("%-20s", sanitizeText(string(algorithmInfo.Status)))),
+			sanitizeText(string(algorithmInfo.Family)),
+			sanitizeText(algorithmInfo.ID),
 			counts[algorithmInfo.ID],
 		); err != nil {
 			return err
@@ -155,13 +155,13 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 			continue
 		}
 		if _, err := fmt.Fprintf(w, "\n  %s  %s\n",
-			p.status(string(algorithmInfo.Status), strings.ToUpper(string(algorithmInfo.Status))),
-			p.bold(algorithmInfo.Name),
+			p.status(string(algorithmInfo.Status), strings.ToUpper(sanitizeText(string(algorithmInfo.Status)))),
+			p.bold(sanitizeText(algorithmInfo.Name)),
 		); err != nil {
 			return err
 		}
 		for _, occurrence := range occurrences {
-			if _, err := fmt.Fprintf(w, "    %s  %s/%s\n", occurrenceLocation(occurrence), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
+			if _, err := fmt.Fprintf(w, "    %s  %s/%s\n", sanitizeText(occurrenceLocation(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
 				return err
 			}
 			if occurrence.Evidence != "" {
@@ -186,7 +186,7 @@ func textCoverage(w io.Writer, p textPalette, report Report) error {
 		return err
 	}
 	for _, reason := range report.Coverage.NotEvaluated {
-		if _, err := fmt.Fprintf(w, "  Not evaluated: %s\n", reason); err != nil {
+		if _, err := fmt.Fprintf(w, "  Not evaluated: %s\n", sanitizeText(reason)); err != nil {
 			return err
 		}
 	}
@@ -199,7 +199,7 @@ func textMessages(w io.Writer, p textPalette, report Report) error {
 			return err
 		}
 		for _, message := range report.Warnings {
-			if _, err := fmt.Fprintf(w, "  %s\n", message); err != nil {
+			if _, err := fmt.Fprintf(w, "  %s\n", sanitizeText(message)); err != nil {
 				return err
 			}
 		}
@@ -209,7 +209,7 @@ func textMessages(w io.Writer, p textPalette, report Report) error {
 			return err
 		}
 		for _, message := range report.Errors {
-			if _, err := fmt.Fprintf(w, "  %s\n", message); err != nil {
+			if _, err := fmt.Fprintf(w, "  %s\n", sanitizeText(message)); err != nil {
 				return err
 			}
 		}
@@ -273,14 +273,41 @@ func orderedStatuses(byStatus map[string]int) []string {
 		statuses = append(statuses, status)
 	}
 	sort.Slice(statuses, func(i, j int) bool {
-		left := algorithm.Status(statuses[i]).RiskRank()
-		right := algorithm.Status(statuses[j]).RiskRank()
+		left := statusPriority(statuses[i])
+		right := statusPriority(statuses[j])
 		if left != right {
-			return left > right
+			return left < right
 		}
 		return statuses[i] < statuses[j]
 	})
 	return statuses
+}
+
+func statusPriority(status string) int {
+	switch algorithm.Status(status) {
+	case algorithm.StatusQuantumBroken:
+		return 0
+	case algorithm.StatusClassicallyBroken:
+		return 1
+	case algorithm.StatusClassical:
+		return 2
+	case algorithm.StatusDeprecated:
+		return 3
+	case algorithm.StatusWeakened:
+		return 4
+	case algorithm.StatusCandidate:
+		return 5
+	case algorithm.StatusUnknown:
+		return 6
+	case algorithm.StatusHybrid:
+		return 7
+	case algorithm.StatusPQC:
+		return 8
+	case algorithm.StatusAcceptable:
+		return 9
+	default:
+		return 10
+	}
 }
 
 func orderedInventory(inventory []algorithm.Algorithm) []algorithm.Algorithm {
@@ -313,7 +340,6 @@ func occurrenceGroups(report Report) map[string][]algorithm.Occurrence {
 }
 
 func singleLine(value string) string {
-	value = strings.ReplaceAll(value, "\r", " ")
-	value = strings.ReplaceAll(value, "\n", " ")
+	value = sanitizeText(value)
 	return strings.Join(strings.Fields(value), " ")
 }

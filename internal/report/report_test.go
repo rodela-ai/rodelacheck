@@ -137,7 +137,13 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 	var decoded struct {
 		BOMFormat   string `json:"bomFormat"`
 		SpecVersion string `json:"specVersion"`
-		Components  []struct {
+		Metadata    struct {
+			Properties []struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			} `json:"properties"`
+		} `json:"metadata"`
+		Components []struct {
 			Type             string `json:"type"`
 			BOMRef           string `json:"bom-ref"`
 			CryptoProperties struct {
@@ -153,6 +159,15 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 	}
 	if len(decoded.Components) != 1 || decoded.Components[0].BOMRef != "algorithm:rsa" || decoded.Components[0].CryptoProperties.AssetType != "algorithm" {
 		t.Fatalf("unexpected components: %+v", decoded.Components)
+	}
+	foundReference := false
+	for _, property := range decoded.Metadata.Properties {
+		if property.Name == "rprs:levels-reference" && property.Value == StandardLevelsURL {
+			foundReference = true
+		}
+	}
+	if !foundReference {
+		t.Fatalf("missing standard reference: %+v", decoded.Metadata.Properties)
 	}
 }
 
@@ -186,5 +201,18 @@ func TestWritePDF(t *testing.T) {
 	}
 	if buf.Len() < 1000 {
 		t.Fatalf("PDF is too small: %d bytes", buf.Len())
+	}
+}
+
+func TestTextStripsTerminalControlCharacters(t *testing.T) {
+	rep := sampleReport()
+	rep.Occurrences[0].Path = "evil\x1b[31m.go"
+	rep.Occurrences[0].Evidence = "rsa\x1b[2J.GenerateKey"
+	var buf bytes.Buffer
+	if err := WriteText(&buf, rep); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "\x1b[31m") || strings.Contains(buf.String(), "\x1b[2J") {
+		t.Fatalf("terminal control characters leaked:\n%s", buf.String())
 	}
 }

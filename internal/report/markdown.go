@@ -213,6 +213,7 @@ func markdownCell(value string) string {
 	if value == "" {
 		return "-"
 	}
+	value = sanitizeText(value)
 	value = strings.ReplaceAll(value, "`", "'")
 	value = strings.ReplaceAll(value, "|", "\\|")
 	value = strings.ReplaceAll(value, "\n", " ")
