@@ -192,7 +192,7 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 		); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %-7s %s\n", p.label("WHY"), statusExplanation(algorithmInfo.Status)); err != nil {
+		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[WHY]"), statusExplanation(algorithmInfo.Status)); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[GUIDE]"), p.url(standardStatusReference(report))); err != nil {
