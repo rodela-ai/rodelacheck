@@ -169,7 +169,6 @@ go build -o bin/rodelacheck ./cmd/rodelacheck
 ./bin/rodelacheck scan . --fail-on none
 ```
 
-To add a check, see `docs/extension-guide.md`. To package, see `docs/install.md` and `packaging/`. The English article is in `article/en.md`; the Spanish version was removed under the all-English project rule.
 
 ## License
 
