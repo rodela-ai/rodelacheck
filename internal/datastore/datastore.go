@@ -94,19 +94,21 @@ func openDir(dir, source string) (Store, error) {
 }
 
 func readManifest(fsys fs.FS) (Manifest, error) {
-	file, err := fsys.Open(ManifestName)
+	content, err := readLimited(fsys, ManifestName)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("data manifest: %w", err)
 	}
-	defer file.Close()
 	var manifest Manifest
-	decoder := yaml.NewDecoder(file)
+	decoder := yaml.NewDecoder(bytes.NewReader(content))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&manifest); err != nil {
 		return Manifest{}, fmt.Errorf("data manifest: %w", err)
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
 		return Manifest{}, fmt.Errorf("data manifest: empty version")
+	}
+	if manifest.CatalogVersion <= 0 {
+		return Manifest{}, fmt.Errorf("data manifest: invalid catalog version")
 	}
 	if len(manifest.Files) == 0 {
 		return Manifest{}, fmt.Errorf("data manifest: no files")
@@ -144,24 +146,25 @@ func Verify(store Store) (Manifest, error) {
 	if strings.TrimSpace(string(version)) != manifest.Version {
 		return Manifest{}, fmt.Errorf("data manifest: VERSION does not match manifest version")
 	}
-	patterns, err := fs.ReadDir(store.FS, "patterns")
-	if err != nil {
-		return Manifest{}, err
-	}
-	for _, entry := range patterns {
+	if err := fs.WalkDir(store.FS, "patterns", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".yaml") {
-			continue
+			return nil
 		}
-		name := "patterns/" + entry.Name()
 		if _, ok := manifest.Files[name]; !ok {
-			return Manifest{}, fmt.Errorf("data manifest: missing checksum for %s", name)
+			return fmt.Errorf("data manifest: missing checksum for %s", name)
 		}
+		return nil
+	}); err != nil {
+		return Manifest{}, err
 	}
 	catalog, err := algorithm.LoadCatalogFS(store.FS, "algorithms.yaml")
 	if err != nil {
 		return Manifest{}, err
 	}
-	if manifest.CatalogVersion != 0 && catalog.Version != manifest.CatalogVersion {
+	if catalog.Version != manifest.CatalogVersion {
 		return Manifest{}, fmt.Errorf("data manifest: catalog version does not match")
 	}
 	if _, err := algorithm.LoadPatternsFS(store.FS, "patterns", catalog); err != nil {

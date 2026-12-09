@@ -346,3 +346,59 @@ func TestVerifyCatalogVersionMismatch(t *testing.T) {
 		t.Fatal("catalog version mismatch must fail")
 	}
 }
+
+func TestVerifyRequiresNestedPatternCoverage(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	if err := os.MkdirAll(filepath.Join(dir, "patterns", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "patterns", "sub", "evil.yaml"), []byte("version: 1\npatterns: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	broken, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(broken); err == nil {
+		t.Fatal("nested pattern without manifest entry must fail")
+	}
+}
+
+func TestVerifyRequiresPositiveCatalogVersion(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
+	content, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content = []byte(strings.Replace(string(content), "catalog_version: 1", "catalog_version: 0", 1))
+	if err := os.WriteFile(manifestPath, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("catalog version zero must fail")
+	}
+}
+
+func TestManifestSizeLimit(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	manifest := make([]byte, maxFileSize+1)
+	if err := os.WriteFile(filepath.Join(dir, "MANIFEST.yaml"), manifest, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("oversized manifest must fail")
+	}
+}
