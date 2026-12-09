@@ -30,6 +30,7 @@ func WritePDF(w io.Writer, report Report) error {
 	pdf.SetSubject("Post-quantum readiness report", true)
 	pdf.SetCompression(true)
 	translate := pdf.UnicodeTranslatorFromDescriptor("")
+	safe := func(value string) string { return translate(sanitizeText(value)) }
 
 	pdf.SetFooterFunc(func() {
 		pdf.SetY(-14)
@@ -39,12 +40,12 @@ func WritePDF(w io.Writer, report Report) error {
 	})
 
 	pdf.AddPage()
-	pdfHeader(pdf, report, root, translate)
-	pdfSummary(pdf, report, translate)
-	pdfInventory(pdf, report, translate)
-	pdfFindings(pdf, report, translate)
-	pdfCoverage(pdf, report, translate)
-	pdfMessages(pdf, report, translate)
+	pdfHeader(pdf, report, root, safe)
+	pdfSummary(pdf, report, safe)
+	pdfInventory(pdf, report, safe)
+	pdfFindings(pdf, report, safe)
+	pdfCoverage(pdf, report, safe)
+	pdfMessages(pdf, report, safe)
 	return pdf.Output(w)
 }
 
