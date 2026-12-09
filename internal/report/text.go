@@ -54,10 +54,10 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STANDARD]", 14)), standard.Label()); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[LEVEL GUIDE]", 14)), standard.LevelsReference); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[LEVEL GUIDE]", 14)), p.url(standard.LevelsReference)); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STATUS GUIDE]", 14)), standard.StatusReference); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STATUS GUIDE]", 14)), p.url(standard.StatusReference)); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, rule); err != nil {
@@ -195,7 +195,7 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 		if _, err := fmt.Fprintf(w, "| %-7s %s\n", p.label("WHY"), statusExplanation(algorithmInfo.Status)); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %s %s\n", p.label(padRight("[GUIDE]", 7)), standardStatusReference(report)); err != nil {
+		if _, err := fmt.Fprintf(w, "| %s %s\n", p.label(padRight("[GUIDE]", 7)), p.url(standardStatusReference(report))); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintln(w, textRule()); err != nil {
@@ -317,6 +317,10 @@ func (p textPalette) bold(value string) string {
 
 func (p textPalette) label(value string) string {
 	return p.paint("\x1b[1;36m", value)
+}
+
+func (p textPalette) url(value string) string {
+	return p.paint("\x1b[4;34m", value)
 }
 
 func (p textPalette) status(status string, value string) string {

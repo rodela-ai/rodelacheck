@@ -13,6 +13,10 @@ Rodela Check does not define cryptographic algorithms. It maps what it finds to 
 
 ## Statuses
 
+The normative definitions, including why classical public-key algorithms are not post-quantum, are in RPRS 0.1 section 4.1:
+
+`https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#41-status-semantics-and-why-classical-is-not-post-quantum`
+
 - `pqc`: a final post-quantum standard.
 - `hybrid`: a hybrid construction, such as X25519MLKEM768.
 - `classical`: a classical algorithm without a post-quantum component.
@@ -26,7 +30,9 @@ Rodela Check does not define cryptographic algorithms. It maps what it finds to 
 
 ## Levels
 
-The level is for an artifact, not for an organization.
+The level is for an artifact, not for an organization. The level and its evidence are defined in RPRS 0.1 section 7:
+
+`https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels`
 
 - `0`: classical or quantum-broken key establishment, or only classical signatures.
 - `1`: hybrid or post-quantum key establishment with classical signatures.
