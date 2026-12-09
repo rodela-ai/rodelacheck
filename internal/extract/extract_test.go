@@ -131,3 +131,23 @@ func TestExtractIgnoresCodeComments(t *testing.T) {
 		t.Fatalf("comment produced an occurrence: %+v", occurrences)
 	}
 }
+
+func TestExtractSSHHybrids(t *testing.T) {
+	catalog, patterns := loadPatterns(t)
+	extractor := NewPatternExtractor(catalog, patterns)
+	occurrences, err := extractor.Extract(context.Background(), Input{
+		Path:    "sshd_config",
+		Kind:    algorithm.KindConfig,
+		Content: []byte("KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, occurrence := range occurrences {
+		seen[occurrence.AlgorithmID] = true
+	}
+	if !seen["x25519mlkem768"] || !seen["sntrup761x25519"] {
+		t.Fatalf("expected both SSH hybrids: %+v", occurrences)
+	}
+}
