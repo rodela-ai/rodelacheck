@@ -3,6 +3,6 @@ dist/
 bin/
 *.test
 coverage.out
-rodelacheck
-rodelacheck.exe
+/rodelacheck
+/rodelacheck.exe
 .DS_Store
