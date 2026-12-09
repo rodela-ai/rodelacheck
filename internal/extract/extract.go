@@ -117,6 +117,7 @@ func (e *PatternExtractor) Extract(ctx context.Context, in Input) ([]algorithm.O
 				AlgorithmName: algorithmInfo.Name,
 				Family:        algorithmInfo.Family,
 				Status:        algorithmInfo.Status,
+				Severity:      algorithmInfo.Status.Severity(),
 				PatternID:     pattern.ID,
 				Path:          in.Path,
 				Line:          line,

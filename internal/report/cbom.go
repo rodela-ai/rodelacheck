@@ -163,10 +163,11 @@ func WriteCBOM(w io.Writer, report Report) error {
 }
 
 func occurrenceCommitContext(occurrence algorithm.Occurrence) string {
-	if occurrence.Commit == "" {
-		return ""
+	context := "severity " + occurrence.Severity
+	if occurrence.Commit != "" {
+		context += "; commit " + shortCommit(occurrence.Commit)
 	}
-	return "commit " + shortCommit(occurrence.Commit)
+	return context
 }
 
 func cbomPrimitiveFor(id string, family algorithm.Family) string {

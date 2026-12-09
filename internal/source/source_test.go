@@ -35,6 +35,25 @@ func gitTest(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
+func gitTestInput(t *testing.T, dir, input string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		"GIT_AUTHOR_NAME=Test",
+		"GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test",
+		"GIT_COMMITTER_EMAIL=test@example.com",
+	)
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
 func initTestRepo(t *testing.T) string {
 	t.Helper()
 	requireGit(t)
@@ -195,6 +214,22 @@ func TestGitDoesNotExecuteRepositoryCode(t *testing.T) {
 	writeTestFile(t, dir, ".gitattributes", "*.txt diff=evil\n")
 	gitTest(t, dir, "add", ".gitattributes")
 	gitTest(t, dir, "commit", "-m", "attributes")
+
+	// Create a commit with a gpgsig header. Older code used git log, which
+	// would execute gpg.program when it saw this header.
+	tree := strings.TrimSpace(gitTest(t, dir, "rev-parse", "HEAD^{tree}"))
+	parent := strings.TrimSpace(gitTest(t, dir, "rev-parse", "HEAD"))
+	signed := "tree " + tree + "\n" +
+		"parent " + parent + "\n" +
+		"author Test <test@example.com> 1700000000 +0000\n" +
+		"committer Test <test@example.com> 1700000000 +0000\n" +
+		"gpgsig -----BEGIN PGP SIGNATURE-----\n" +
+		" fake\n" +
+		" -----END PGP SIGNATURE-----\n" +
+		"\n" +
+		"signed subject\n"
+	signedHash := strings.TrimSpace(gitTestInput(t, dir, signed, "hash-object", "-t", "commit", "-w", "--stdin"))
+	gitTest(t, dir, "update-ref", "refs/heads/main", signedHash)
 
 	fsMarker := filepath.Join(dir, "fsmonitor-ran")
 	fsScript := filepath.Join(dir, "fsmonitor.sh")

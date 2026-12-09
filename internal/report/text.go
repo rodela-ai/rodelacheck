@@ -75,19 +75,10 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 		return err
 	}
 
-	if err := textSummary(w, p, report); err != nil {
-		return err
-	}
-	if err := textInventory(w, p, report); err != nil {
-		return err
-	}
 	if err := textFindings(w, p, report); err != nil {
 		return err
 	}
-	if err := textCoverage(w, p, report); err != nil {
-		return err
-	}
-	if err := textMessages(w, p, report); err != nil {
+	if err := textBrief(w, p, report); err != nil {
 		return err
 	}
 	return nil
@@ -169,64 +160,61 @@ func textInventory(w io.Writer, p textPalette, report Report) error {
 }
 
 func textFindings(w io.Writer, p textPalette, report Report) error {
-	if err := textSection(w, p, "findings"); err != nil {
+	if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
 	if len(report.Occurrences) == 0 {
 		_, err := fmt.Fprintln(w, "  No occurrences in the evaluated artifacts.")
 		return err
 	}
-	groups := occurrenceGroups(report)
-	first := true
-	for _, algorithmInfo := range orderedInventory(report.Inventory) {
-		occurrences := groups[algorithmInfo.ID]
-		if len(occurrences) == 0 {
-			continue
-		}
-		status := textStatusTag(string(algorithmInfo.Status), 24)
-		if !first {
-			if _, err := fmt.Fprintln(w, textRule()); err != nil {
-				return err
-			}
-		}
-		first = false
-		if _, err := fmt.Fprintf(w, "| %s %s  (%d occurrences)\n",
-			p.status(string(algorithmInfo.Status), status),
-			p.bold(sanitizeText(algorithmInfo.Name)),
-			len(occurrences),
+	for index, occurrence := range report.Occurrences {
+		severity := severityForStatus(occurrence.Status)
+		status := textStatusTag(string(occurrence.Status), 20)
+		if _, err := fmt.Fprintf(w, "  [%d] %s  %s  %s\n",
+			index+1,
+			p.status(string(occurrence.Status), status),
+			p.severity(severity, "["+strings.ToUpper(severity)+"]"),
+			p.bold(sanitizeText(occurrence.AlgorithmName)),
 		); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[WHY]"), statusExplanation(algorithmInfo.Status, algorithmInfo.Family)); err != nil {
+		if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("FILE"), sanitizeText(occurrencePath(occurrence))); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %s\n|   %s\n", p.label("[GUIDE]"), p.url(standardStatusReference(report))); err != nil {
+		line := fmt.Sprintf("      %s %s  %s/%s", p.label("LINE"), sanitizeText(occurrenceLine(occurrence)), occurrence.Confidence, occurrence.EvidenceKind)
+		if occurrence.Commit != "" {
+			line += fmt.Sprintf("  %s %s", p.label("COMMIT"), sanitizeText(shortCommit(occurrence.Commit)))
+		}
+		if _, err := fmt.Fprintln(w, line); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintln(w, textRule()); err != nil {
+		if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("CONDITION"), statusExplanation(occurrence.Status, occurrence.Family)); err != nil {
 			return err
 		}
-		for index, occurrence := range occurrences {
-			if _, err := fmt.Fprintf(w, "  [%d] %s %s\n", index+1, p.label("FILE"), sanitizeText(occurrencePath(occurrence))); err != nil {
+		if occurrence.Evidence != "" {
+			if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("EVIDENCE"), singleLine(occurrence.Evidence)); err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(w, "      %s %s  [%s/%s]\n", p.label("LINE"), sanitizeText(occurrenceLine(occurrence)), occurrence.Confidence, occurrence.EvidenceKind); err != nil {
-				return err
-			}
-			if occurrence.Commit != "" {
-				if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("COMMIT"), sanitizeText(shortCommit(occurrence.Commit))); err != nil {
-					return err
-				}
-			}
-			if occurrence.Evidence != "" {
-				if _, err := fmt.Fprintf(w, "      %s %s\n", p.label("EVIDENCE"), singleLine(occurrence.Evidence)); err != nil {
-					return err
-				}
-			}
 		}
-		if _, err := fmt.Fprintln(w); err != nil {
-			return err
-		}
+	}
+	return nil
+}
+
+func textBrief(w io.Writer, p textPalette, report Report) error {
+	if err := textSection(w, p, "brief"); err != nil {
+		return err
+	}
+	if err := textSummary(w, p, report); err != nil {
+		return err
+	}
+	if err := textInventory(w, p, report); err != nil {
+		return err
+	}
+	if err := textCoverage(w, p, report); err != nil {
+		return err
+	}
+	if err := textMessages(w, p, report); err != nil {
+		return err
 	}
 	return nil
 }
@@ -272,6 +260,23 @@ func textMessages(w io.Writer, p textPalette, report Report) error {
 		}
 	}
 	return nil
+}
+
+func severityForStatus(status algorithm.Status) string {
+	switch status {
+	case algorithm.StatusQuantumBroken, algorithm.StatusClassicallyBroken:
+		return "critical"
+	case algorithm.StatusClassical, algorithm.StatusDeprecated, algorithm.StatusWeakened:
+		return "high"
+	case algorithm.StatusHybrid, algorithm.StatusUnknown:
+		return "medium"
+	case algorithm.StatusCandidate:
+		return "low"
+	case algorithm.StatusPQC, algorithm.StatusAcceptable:
+		return "info"
+	default:
+		return "unknown"
+	}
 }
 
 func textStatusTag(status string, width int) string {
@@ -371,6 +376,23 @@ func (p textPalette) url(value string) string {
 
 func (p textPalette) status(status string, value string) string {
 	return p.paint(statusANSI(status), value)
+}
+
+func (p textPalette) severity(severity, value string) string {
+	code := "\x1b[1;37m"
+	switch severity {
+	case "critical":
+		code = "\x1b[1;37;41m"
+	case "high":
+		code = "\x1b[1;31m"
+	case "medium":
+		code = "\x1b[1;33m"
+	case "low":
+		code = "\x1b[1;36m"
+	case "info":
+		code = "\x1b[1;32m"
+	}
+	return p.paint(code, value)
 }
 
 func (p textPalette) level(value string) string {

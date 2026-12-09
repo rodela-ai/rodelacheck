@@ -64,6 +64,24 @@ func (s Status) RiskRank() int {
 	}
 }
 
+// Severity maps a catalog status to a report severity.
+func (s Status) Severity() string {
+	switch s {
+	case StatusQuantumBroken, StatusClassicallyBroken:
+		return "critical"
+	case StatusClassical, StatusDeprecated, StatusWeakened:
+		return "high"
+	case StatusHybrid, StatusUnknown:
+		return "medium"
+	case StatusCandidate:
+		return "low"
+	case StatusPQC, StatusAcceptable:
+		return "info"
+	default:
+		return "unknown"
+	}
+}
+
 type Kind string
 
 const (

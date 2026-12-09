@@ -109,6 +109,7 @@ func WriteSARIF(w io.Writer, report Report) error {
 				"confidence":     occurrence.Confidence,
 				"evidence_kind":  occurrence.EvidenceKind,
 				"context":        occurrence.Context,
+				"severity":       occurrence.Severity,
 				"commit":         occurrence.Commit,
 				"commit_subject": occurrence.CommitSubject,
 			},

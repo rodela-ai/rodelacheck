@@ -70,20 +70,20 @@ func TestTextShowsLevelAndEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"RODELA CHECK", "[ LEVEL 0 ]", "[ EVALUATED ]", "FILE", "main.go", "LINE", "3:10", "[QUANTUM-BROKEN]", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels", "RPRS-0.1.md#41-status-semantics", "WHY", "GUIDE"} {
+	for _, want := range []string{"RODELA CHECK", "[ LEVEL 0 ]", "[ EVALUATED ]", "FILE", "main.go", "LINE", "3:10", "[QUANTUM-BROKEN]", "[CRITICAL]", "rsa.GenerateKey", "CONDITION", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels", "RPRS-0.1.md#41-status-semantics", "GUIDE"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text output missing %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestMarkdownGroupsByAlgorithm(t *testing.T) {
+func TestMarkdownListsFindingsFirst(t *testing.T) {
 	var buf bytes.Buffer
 	if err := WriteMarkdown(&buf, sampleReport()); err != nil {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "**Status guide:**", "RPRS-0.1.md#41-status-semantics", "## Inventory", "### [QUANTUM-BROKEN] RSA (`rsa`)", "**Why:**", "**Guide:**", "| `main.go` | `3:10` |", "## Coverage"} {
+	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "**Status guide:**", "RPRS-0.1.md#41-status-semantics", "## Findings", "| 1 | [CRITICAL] | [QUANTUM-BROKEN] | `RSA` | `main.go` | `3:10` |", "## Brief", "### Inventory", "### Coverage"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("markdown output missing %q:\n%s", want, text)
 		}

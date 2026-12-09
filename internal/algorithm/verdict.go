@@ -11,6 +11,7 @@ type Occurrence struct {
 	AlgorithmName string           `json:"algorithm_name"`
 	Family        Family           `json:"family"`
 	Status        Status           `json:"status"`
+	Severity      string           `json:"severity"`
 	PatternID     string           `json:"pattern_id"`
 	Path          string           `json:"path"`
 	Line          int              `json:"line,omitempty"`

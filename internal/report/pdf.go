@@ -41,11 +41,8 @@ func WritePDF(w io.Writer, report Report) error {
 
 	pdf.AddPage()
 	pdfHeader(pdf, report, root, safe)
-	pdfSummary(pdf, report, safe)
-	pdfInventory(pdf, report, safe)
 	pdfFindings(pdf, report, safe)
-	pdfCoverage(pdf, report, safe)
-	pdfMessages(pdf, report, safe)
+	pdfBrief(pdf, report, safe)
 	return pdf.Output(w)
 }
 
@@ -173,47 +170,64 @@ func pdfFindings(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
 		pdf.MultiCell(0, 5, translate("No occurrences in the evaluated artifacts."), "", "L", false)
 		return
 	}
-	groups := occurrenceGroups(report)
-	for _, algorithmInfo := range orderedInventory(report.Inventory) {
-		occurrences := groups[algorithmInfo.ID]
-		if len(occurrences) == 0 {
-			continue
+	for index, occurrence := range report.Occurrences {
+		severity := severityForStatus(occurrence.Status)
+		statusColor := pdfStatusColor(string(occurrence.Status))
+		severityColor := pdfSeverityColor(severity)
+		pdf.SetFont("Helvetica", "B", 9)
+		pdf.SetTextColor(35, 50, 70)
+		pdf.CellFormat(12, 5, translate(fmt.Sprintf("%d", index+1)), "", 0, "L", false, 0, "")
+		pdf.SetTextColor(statusColor[0], statusColor[1], statusColor[2])
+		pdf.CellFormat(42, 5, translate("["+strings.ToUpper(string(occurrence.Status))+"]"), "", 0, "L", false, 0, "")
+		pdf.SetTextColor(severityColor[0], severityColor[1], severityColor[2])
+		pdf.CellFormat(24, 5, translate("["+strings.ToUpper(severity)+"]"), "", 0, "L", false, 0, "")
+		pdf.SetTextColor(35, 50, 70)
+		pdf.CellFormat(0, 5, translate(occurrence.AlgorithmName), "", 1, "L", false, 0, "")
+		pdf.SetFont("Helvetica", "B", 8)
+		pdf.CellFormat(18, 4, translate("File"), "", 0, "L", false, 0, "")
+		pdf.SetFont("Courier", "", 8)
+		pdf.MultiCell(0, 4, translate(sanitizeText(occurrencePath(occurrence))), "", "L", false)
+		pdf.SetFont("Helvetica", "B", 8)
+		pdf.CellFormat(18, 4, translate("Line"), "", 0, "L", false, 0, "")
+		pdf.SetFont("Helvetica", "", 8)
+		line := occurrenceLine(occurrence) + "  " + string(occurrence.Confidence) + "/" + string(occurrence.EvidenceKind)
+		if occurrence.Commit != "" {
+			line += "  commit " + shortCommit(occurrence.Commit)
 		}
-		pdf.Ln(2)
-		color := pdfStatusColor(string(algorithmInfo.Status))
-		pdf.SetFont("Helvetica", "B", 10)
-		pdf.SetTextColor(color[0], color[1], color[2])
-		pdf.CellFormat(0, 6, translate(fmt.Sprintf("[%s] %s  |  %d occurrence(s)", strings.ToUpper(string(algorithmInfo.Status)), algorithmInfo.Name, len(occurrences))), "", 1, "L", false, 0, "")
+		pdf.CellFormat(0, 4, translate(sanitizeText(line)), "", 1, "L", false, 0, "")
 		pdf.SetFont("Helvetica", "", 8)
 		pdf.SetTextColor(90, 102, 120)
-		pdf.MultiCell(0, 4, translate("Why: "+statusExplanation(algorithmInfo.Status, algorithmInfo.Family)), "", "L", false)
-		pdf.SetTextColor(25, 75, 150)
-		pdf.CellFormat(0, 4, translate("Guide: "+standardStatusReference(report)), "", 1, "L", false, 0, standardStatusReference(report))
-		for _, occurrence := range occurrences {
-			pdf.SetFont("Helvetica", "B", 8)
-			pdf.SetTextColor(35, 50, 70)
-			pdf.CellFormat(18, 4, translate("File"), "", 0, "L", false, 0, "")
+		pdf.MultiCell(0, 4, translate("Condition: "+statusExplanation(occurrence.Status, occurrence.Family)), "", "L", false)
+		if occurrence.Evidence != "" {
 			pdf.SetFont("Courier", "", 8)
-			pdf.MultiCell(0, 4, translate(sanitizeText(occurrencePath(occurrence))), "", "L", false)
-			pdf.SetFont("Helvetica", "B", 8)
-			pdf.CellFormat(18, 4, translate("Line"), "", 0, "L", false, 0, "")
-			pdf.SetFont("Helvetica", "", 8)
-			pdf.CellFormat(0, 4, translate(sanitizeText(occurrenceLine(occurrence))), "", 1, "L", false, 0, "")
-			if occurrence.Commit != "" {
-				pdf.SetFont("Helvetica", "B", 8)
-				pdf.CellFormat(18, 4, translate("Commit"), "", 0, "L", false, 0, "")
-				pdf.SetFont("Courier", "", 8)
-				pdf.CellFormat(0, 4, translate(sanitizeText(shortCommit(occurrence.Commit))), "", 1, "L", false, 0, "")
-			}
-			pdf.SetFont("Helvetica", "", 8)
-			pdf.SetTextColor(90, 102, 120)
-			if occurrence.Evidence != "" {
-				pdf.MultiCell(0, 4, translate(fmt.Sprintf("%s/%s  %s", occurrence.Confidence, occurrence.EvidenceKind, singleLine(occurrence.Evidence))), "", "L", false)
-			} else {
-				pdf.MultiCell(0, 4, translate(fmt.Sprintf("%s/%s", occurrence.Confidence, occurrence.EvidenceKind)), "", "L", false)
-			}
-			pdf.Ln(1)
+			pdf.MultiCell(0, 4, translate(singleLine(occurrence.Evidence)), "", "L", false)
 		}
+		pdf.Ln(2)
+	}
+}
+
+func pdfBrief(pdf *fpdf.Fpdf, report Report, translate func(string) string) {
+	pdfSection(pdf, "Brief", translate)
+	pdfSummary(pdf, report, translate)
+	pdfInventory(pdf, report, translate)
+	pdfCoverage(pdf, report, translate)
+	pdfMessages(pdf, report, translate)
+}
+
+func pdfSeverityColor(severity string) [3]int {
+	switch severity {
+	case "critical":
+		return [3]int{150, 20, 25}
+	case "high":
+		return [3]int{180, 40, 45}
+	case "medium":
+		return [3]int{185, 120, 20}
+	case "low":
+		return [3]int{20, 120, 145}
+	case "info":
+		return [3]int{35, 125, 75}
+	default:
+		return [3]int{90, 100, 115}
 	}
 }
 

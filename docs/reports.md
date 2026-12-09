@@ -28,7 +28,7 @@ rodelacheck scan . --format cbom --output cbom.json
 - `json`: machine report, schema version 3, with the standard reference and the full inventory.
 - `markdown`: report for a pull request, a wiki or a release note.
 - `md`: alias for `markdown`.
-- `pdf`: paginated report with the level, summary, inventory, findings, coverage and warnings.
+- `pdf`: paginated report with findings first and a brief at the end.
 - `sarif`: SARIF 2.1.0 for GitHub Code Scanning and compatible tools.
 - `cbom`: CycloneDX 1.7 Cryptography Bill of Materials.
 
@@ -46,17 +46,16 @@ rodelacheck scan . --color never
 
 ## Structure
 
-The text and PDF reports follow the same order:
+The report is a findings list, not a dictionary. The text, Markdown and PDF reports put the findings first and the brief at the end.
 
 1. Header: tool, version, target, profile, Git commit when available, standard reference, levels guide and status guide.
 2. Level: readiness level and whether the evidence is known, in brackets.
-3. Summary: files, occurrences, baselined findings and status counts.
-4. Inventory: a bordered table with status, family, algorithm and occurrence count.
-5. Findings: a delimited block per algorithm with the reason and the guide. Each numbered finding shows `FILE`, `LINE`, `COMMIT` when available, and `EVIDENCE`.
-6. Coverage: evaluated kinds and reasons for not evaluating.
-7. Warnings and errors, marked with `[WARNING]` or `[ERROR]`.
+3. Findings: one finding after another. Each line gives the status, severity, algorithm, file, line, column, commit when available, confidence, evidence kind, condition and evidence. There is no grouping by algorithm.
+4. Brief at the end: summary, inventory, coverage, warnings and errors.
 
-The JSON report exposes the same data as fields. The Markdown report uses the same order with headings and tables.
+The JSON report exposes the same fields, including `severity`, `path`, `line`, `column`, `commit` and `commit_subject` on each occurrence. The Markdown report uses a findings table followed by the brief. The PDF report uses the same order.
+
+For a working-tree scan the commit is the repository HEAD. Uncommitted or untracked content is attributed to that revision; use `--rev` or `--diff` when exact revision provenance is required.
 
 ## Output files
 
