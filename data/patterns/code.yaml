@@ -163,7 +163,7 @@ patterns:
 
   - id: config.ssh.mlkem
     artifact: config
-    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*"]
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "sshd_config", "ssh_config"]
     regex: '(?i)\bmlkem768x25519-sha256\b'
     algorithm: x25519mlkem768
     context: config
@@ -172,7 +172,7 @@ patterns:
 
   - id: config.ssh.sntrup
     artifact: config
-    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*"]
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "sshd_config", "ssh_config"]
     regex: '(?i)\bsntrup761x25519-sha512\b'
     algorithm: sntrup761x25519
     context: config

@@ -64,7 +64,8 @@ func isGatewayName(base string) bool {
 
 func isConfigName(base, ext string) bool {
 	if base == "dockerfile" || strings.HasPrefix(base, "dockerfile.") || base == "makefile" ||
-		base == "authorized_keys" || strings.HasSuffix(base, ".pub") {
+		base == "authorized_keys" || base == "sshd_config" || base == "ssh_config" ||
+		base == ".gitconfig" || strings.HasSuffix(base, ".pub") {
 		return true
 	}
 	switch ext {
