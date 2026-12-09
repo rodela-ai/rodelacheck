@@ -11,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,6 +92,12 @@ func TestTransportGroupsMultilineAndEdgeCases(t *testing.T) {
 		{"nginx groups", "nginx.conf", "ssl_conf_command Groups secp256r1;\n", true},
 		{"ecdh auto", "nginx.conf", "ssl_ecdh_curve auto;\n", false},
 		{"comment does not suppress", "nginx.conf", "ssl_ecdh_curve secp256r1; # TODO add mlkem\n", true},
+		{"backslash continuation", "nginx.conf", "ssl_ecdh_curve \\\n  X25519:secp256r1;\n", true},
+		{"flow array multiline hybrid", "caddy.json", "\"curves\": [\"X25519\",\n  \"X25519MLKEM768\"]\n", false},
+		{"flow array multiline classical", "caddy.json", "\"curves\": [\"X25519\",\n  \"secp256r1\"]\n", true},
+		{"blank and comment before list", "envoy.yaml", "ecdh_curves:\n\n  # groups\n  - X25519MLKEM768\n  - X25519\n", false},
+		{"compact ecdh_curves classical", "caddy.json", `{"ecdh_curves":["X25519"]}\n`, true},
+		{"compact ecdh_curves hybrid", "caddy.json", `{"ecdh_curves":["X25519MLKEM768"]}\n`, false},
 	}
 	for _, tc := range cases {
 		findings, err := c.Run(context.Background(), check.Input{Path: tc.path, Content: []byte(tc.content)})
@@ -152,10 +159,15 @@ func TestNodeJavaIgnoreComments(t *testing.T) {
 		{"node env", "deps.node_old", "Dockerfile", "ENV NODE_VERSION=20", true},
 		{"node arg", "deps.node_old", "Dockerfile", "ARG NODE_VERSION=22", true},
 		{"node nvmrc", "deps.node_old", ".nvmrc", "20", true},
+		{"node nvmrc patch", "deps.node_old", ".nvmrc", "20.11.0", true},
+		{"node nvmrc v patch", "deps.node_old", "foo.nvmrc", "v20.11.0", true},
+		{"node registry compose", "deps.node_old", "docker-compose.yml", "image: registry:5000/node:20", true},
 		{"node clean image", "deps.node_old", "Dockerfile", "FROM node:24-alpine", false},
 		{"node ci version", "deps.node_old", ".github/workflows/ci.yml", "node-version: 20", true},
 		{"java step name", "deps.java_old", ".github/workflows/release.yml", "- name: Set up JDK 17 (Temurin)", false},
 		{"java compose image", "deps.java_old", "docker-compose.yml", "image: openjdk:17", true},
+		{"java registry compose", "deps.java_old", "docker-compose.yml", "image: registry:5000/openjdk:17", true},
+		{"java maven tag", "deps.java_old", "Dockerfile", "FROM maven:3.9-eclipse-temurin-17", true},
 		{"java ci version", "deps.java_old", ".github/workflows/ci.yml", "java-version: '17'", true},
 		{"java image", "deps.java_old", "Dockerfile", "FROM openjdk:17", true},
 		{"java clean image", "deps.java_old", "Dockerfile", "FROM eclipse-temurin:25", false},
@@ -174,6 +186,37 @@ func TestNodeJavaIgnoreComments(t *testing.T) {
 		}
 		if !tc.want && len(findings) > 0 {
 			t.Errorf("%s: unexpected finding for %q: %+v", tc.name, tc.line, findings)
+		}
+	}
+}
+
+func TestImageEvidenceStopsAtLine(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id   string
+		line string
+	}{
+		{"deps.node_old", "image: node:20\nlegacy: value\n"},
+		{"deps.java_old", "image: openjdk:17\nlegacy: value\n"},
+	} {
+		c, ok := registry.Get(tc.id)
+		if !ok {
+			t.Fatalf("%s not registered", tc.id)
+		}
+		findings, err := c.Run(context.Background(), check.Input{Path: "docker-compose.yml", Content: []byte(tc.line)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(findings) == 0 {
+			t.Fatalf("%s: expected a finding", tc.id)
+		}
+		for _, finding := range findings {
+			if strings.Contains(finding.Evidence, "legacy") {
+				t.Fatalf("%s: evidence leaked the next line: %q", tc.id, finding.Evidence)
+			}
 		}
 	}
 }

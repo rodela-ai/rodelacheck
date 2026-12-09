@@ -8,8 +8,8 @@ import (
 	"github.com/rodela-ai/rodelacheck/internal/check"
 )
 
-var groupsDirective = regexp.MustCompile(`(?i)^\s*(?:ssl_ecdh_curve\b|ssl_conf_command\s+(?:Curves|Groups)\b|SSLOpenSSLConfCmd\s+(?:Curves|Groups)\b|ssl-default-bind-curves\b|ecdh_curves\s*:|["']?curves["']?\s*:|CurvePreferences\s*[:=]|(?:Curves|Groups)\s*=)`)
-var compactCurves = regexp.MustCompile(`(?i)["']curves["']\s*:\s*\[([^\]]*)\]`)
+var groupsDirective = regexp.MustCompile(`(?i)^\s*(?:ssl_ecdh_curve\b|ssl_conf_command\s+(?:Curves|Groups)\b|SSLOpenSSLConfCmd\s+(?:Curves|Groups)\b|ssl-default-bind-curves\b|CurvePreferences\s*[:=]|(?:Curves|Groups)\s*=)`)
+var curvesKey = regexp.MustCompile(`(?i)(?:^|[{,\s])["']?(?:curves|ecdh_curves)["']?\s*:`)
 
 type groupsCheck struct {
 	meta check.Metadata
@@ -47,8 +47,8 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 
 		value := ""
 		explicit := false
-		if match := compactCurves.FindStringSubmatch(clean); match != nil {
-			value = match[1]
+		if match := curvesKey.FindStringIndex(clean); match != nil {
+			value = strings.TrimSpace(clean[match[1]:])
 			explicit = true
 		} else if match := groupsDirective.FindStringIndex(clean); match != nil {
 			value = strings.TrimSpace(strings.TrimLeft(clean[match[1]:], ":= "))
@@ -57,7 +57,9 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 		if !explicit {
 			continue
 		}
-		if value == "" || value == "[" || value == "{" || strings.HasSuffix(value, "[") {
+		if strings.HasSuffix(strings.TrimSpace(value), "\\") {
+			value = collectBackslash(lines, i, value)
+		} else if needsContinuation(value) {
 			value = collectContinuation(lines, i, leadingSpaces(clean), value)
 		}
 		if !looksLikeTLSGroups(value) || containsMLKEM(value) {
@@ -72,14 +74,43 @@ func (c *groupsCheck) Run(ctx context.Context, in check.Input) ([]check.Finding,
 	return findings, nil
 }
 
+func needsContinuation(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == "" || value == "[" || value == "{" {
+		return true
+	}
+	if strings.HasSuffix(value, "[") || strings.HasSuffix(value, "{") {
+		return true
+	}
+	if strings.Contains(value, "[") && !strings.Contains(value, "]") {
+		return true
+	}
+	if strings.Contains(value, "{") && !strings.Contains(value, "}") {
+		return true
+	}
+	return false
+}
+
+func collectBackslash(lines []string, index int, initial string) string {
+	value := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(initial), "\\"))
+	for j := index + 1; j < len(lines) && j <= index+20; j++ {
+		next := strings.TrimSpace(stripInlineComment(lines[j]))
+		value += " " + strings.TrimSuffix(next, "\\")
+		if !strings.HasSuffix(next, "\\") {
+			break
+		}
+	}
+	return value
+}
+
 func collectContinuation(lines []string, index, keyIndent int, initial string) string {
 	value := initial
 	for j := index + 1; j < len(lines) && j <= index+20; j++ {
 		next := strings.TrimSuffix(lines[j], "\r")
 		clean := stripInlineComment(next)
 		trimmed := strings.TrimSpace(clean)
-		if trimmed == "" {
-			break
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
 		}
 		indent := leadingSpaces(clean)
 		if indent <= keyIndent && !strings.HasPrefix(trimmed, "-") && !strings.HasPrefix(trimmed, "]") && !strings.HasPrefix(trimmed, "}") {
