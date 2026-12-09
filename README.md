@@ -217,7 +217,7 @@ go build -o bin/rodelacheck ./cmd/rodelacheck
 ./bin/rodelacheck scan . --fail-on none
 ```
 
-The algorithm catalog and detection patterns live in `data/`. To add a detector, read [docs/data-format.md](docs/data-format.md). For the algorithm list, read [docs/algorithms.md](docs/algorithms.md).
+The detection patterns live in `data/`. The algorithm catalog is downloaded from the public Rodela catalog. To add a detector, read [docs/data-format.md](docs/data-format.md). For the algorithm list, read [docs/algorithms.md](docs/algorithms.md).
 
 ## License
 
