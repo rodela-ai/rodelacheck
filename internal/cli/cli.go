@@ -196,7 +196,8 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var (
 		profileFlag         = fs.String("profile", "", "report profile label (default: nist)")
-		formatFlag          = fs.String("format", "text", "output format: text, json, sarif, markdown or cbom")
+		formatFlag          = fs.String("format", "text", "output format: text, json, sarif, markdown (md), pdf or cbom")
+		colorFlag           = fs.String("color", "auto", "color output: auto, always or never")
 		outputFlag          = fs.String("output", "-", "output file, or - for stdout")
 		failOnFlag          = fs.String("fail-on", "", "fail policy: none, classical, hybrid, pqc, unknown or a minimum level 0-3")
 		baselineFlag        = fs.String("baseline", "", "baseline file to suppress known occurrences")
@@ -234,10 +235,20 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	format := strings.ToLower(*formatFlag)
+	if format == "md" {
+		format = "markdown"
+	}
 	switch format {
-	case "text", "json", "sarif", "markdown", "cbom":
+	case "text", "json", "sarif", "markdown", "pdf", "cbom":
 	default:
-		fmt.Fprintf(stderr, "error: unknown format %q (want text, json, sarif, markdown or cbom)\n", *formatFlag)
+		fmt.Fprintf(stderr, "error: unknown format %q (want text, json, sarif, markdown, md, pdf or cbom)\n", *formatFlag)
+		return 2
+	}
+	colorMode := strings.ToLower(*colorFlag)
+	switch colorMode {
+	case "auto", "always", "never":
+	default:
+		fmt.Fprintf(stderr, "error: unknown color mode %q (want auto, always or never)\n", *colorFlag)
 		return 2
 	}
 
@@ -360,15 +371,21 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		defer file.Close()
 		output = file
 	}
+	useColor := colorMode == "always"
+	if colorMode == "auto" {
+		useColor = *outputFlag == "-" && os.Getenv("NO_COLOR") == "" && isTerminal(stdout)
+	}
 	switch format {
 	case "text":
-		err = report.WriteText(output, rep)
+		err = report.WriteTextOptions(output, rep, report.TextOptions{Color: useColor})
 	case "json":
 		err = report.WriteJSON(output, rep)
 	case "sarif":
 		err = report.WriteSARIF(output, rep)
 	case "markdown":
 		err = report.WriteMarkdown(output, rep)
+	case "pdf":
+		err = report.WritePDF(output, rep)
 	case "cbom":
 		err = report.WriteCBOM(output, rep)
 	}
@@ -538,6 +555,18 @@ func flagWasSet(fs *flag.FlagSet, name string) bool {
 		}
 	})
 	return set
+}
+
+func isTerminal(w io.Writer) bool {
+	file, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeCharDevice != 0
 }
 
 func fileExists(path string) bool {

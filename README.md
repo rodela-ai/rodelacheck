@@ -38,7 +38,7 @@ rodelacheck version
 Download the `.deb` for your architecture from the [latest release](https://github.com/rodela-ai/rodelacheck/releases/latest), then install it:
 
 ```bash
-sudo dpkg -i rodelacheck_0.2.0_linux_amd64.deb
+sudo dpkg -i rodelacheck_0.3.0_linux_amd64.deb
 sudo apt-get -f install
 rodelacheck version
 ```
@@ -47,7 +47,7 @@ The signed APT repository is not published yet.
 
 ### Windows
 
-Download `rodelacheck_0.2.0_windows_amd64.zip` from the latest release, verify the SHA256 with `checksums.txt`, unzip it, and add the folder to `PATH`.
+Download `rodelacheck_0.3.0_windows_amd64.zip` from the latest release, verify the SHA256 with `checksums.txt`, unzip it, and add the folder to `PATH`.
 
 ## First scan
 
@@ -62,19 +62,28 @@ rodelacheck scan path/to/project
 rodelacheck scan --diff origin/main...HEAD
 
 # Scan a commit, tag, or branch without checkout
-rodelacheck scan --rev v0.2.0
+rodelacheck scan --rev v0.3.0
 ```
 
-The default output is text. For automation:
+The default output is text. It is colorized when stdout is a terminal. Use `--color auto`, `--color always` or `--color never` to control it.
+
+For files and automation:
 
 ```bash
 rodelacheck scan . --format json --output report.json
 rodelacheck scan . --format sarif --output report.sarif
 rodelacheck scan . --format markdown --output report.md
+rodelacheck scan . --format pdf --output report.pdf
 rodelacheck scan . --format cbom --output cbom.json
 ```
 
+`markdown` also accepts `md` as an alias. See [docs/reports.md](docs/reports.md) for the report structure and the reference to the RPRS explanation document.
+
 ## Read the result
+
+Every report includes a reference to RPRS 0.1, section 7, where the readiness levels and evidence rules are explained:
+
+`https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels`
 
 Each occurrence contains the algorithm, family, status, path, line, evidence, confidence, artifact type, and evidence kind.
 

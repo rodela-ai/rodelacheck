@@ -51,7 +51,13 @@ type cbomDocument struct {
 }
 
 type cbomMetadata struct {
-	Tools []cbomTool `json:"tools,omitempty"`
+	Tools      []cbomTool     `json:"tools,omitempty"`
+	Properties []cbomProperty `json:"properties,omitempty"`
+}
+
+type cbomProperty struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 type cbomTool struct {
@@ -124,15 +130,25 @@ func WriteCBOM(w io.Writer, report Report) error {
 		}
 		components = append(components, component)
 	}
+	standard := report.Standard
+	if standard.Name == "" {
+		standard = DefaultStandard()
+	}
 	document := cbomDocument{
 		BOMFormat:   "CycloneDX",
 		SpecVersion: "1.7",
 		Version:     1,
-		Metadata: cbomMetadata{Tools: []cbomTool{{
-			Vendor:  "Rodela.ai",
-			Name:    report.Tool,
-			Version: report.Version,
-		}}},
+		Metadata: cbomMetadata{
+			Tools: []cbomTool{{
+				Vendor:  "Rodela.ai",
+				Name:    report.Tool,
+				Version: report.Version,
+			}},
+			Properties: []cbomProperty{
+				{Name: "rprs:standard", Value: standard.Label()},
+				{Name: "rprs:levels-reference", Value: standard.LevelsReference},
+			},
+		},
 		Components: components,
 	}
 	encoder := json.NewEncoder(w)

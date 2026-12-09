@@ -51,8 +51,12 @@ func TestJSONIncludesInventoryAndLevel(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded["schema_version"] != "2" || decoded["level"].(float64) != 0 || decoded["known"] != true {
+	if decoded["schema_version"] != "3" || decoded["level"].(float64) != 0 || decoded["known"] != true {
 		t.Fatalf("unexpected JSON: %v", decoded)
+	}
+	standard, ok := decoded["standard"].(map[string]any)
+	if !ok || standard["name"] != StandardName || standard["levels_reference"] != StandardLevelsURL {
+		t.Fatalf("unexpected standard reference: %v", decoded["standard"])
 	}
 	inventory, ok := decoded["inventory"].([]any)
 	if !ok || len(inventory) != 1 {
@@ -66,7 +70,7 @@ func TestTextShowsLevelAndEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"Post-quantum readiness: level 0", "main.go:3:10", "quantum-broken", "rsa.GenerateKey", "Evaluated kinds"} {
+	for _, want := range []string{"RODELA CHECK", "LEVEL 0", "EVALUATED", "main.go:3:10", "quantum-broken", "rsa.GenerateKey", "Evaluated kinds", "RPRS-0.1.md#7-readiness-levels"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text output missing %q:\n%s", want, text)
 		}
@@ -79,7 +83,7 @@ func TestMarkdownGroupsByAlgorithm(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, want := range []string{"# Post-quantum readiness report", "## Inventory", "### `rsa`", "`main.go:3:10`", "## Coverage"} {
+	for _, want := range []string{"# Post-quantum readiness report", "**Standard:**", "RPRS-0.1.md#7-readiness-levels", "## Inventory", "### `rsa`", "`main.go:3:10`", "## Coverage"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("markdown output missing %q:\n%s", want, text)
 		}
@@ -105,6 +109,7 @@ func TestSARIFUsesAlgorithmRuleID(t *testing.T) {
 				RuleID string `json:"ruleId"`
 				Level  string `json:"level"`
 			} `json:"results"`
+			Properties map[string]any `json:"properties"`
 		} `json:"runs"`
 	}
 	if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
@@ -118,6 +123,9 @@ func TestSARIFUsesAlgorithmRuleID(t *testing.T) {
 	}
 	if decoded.Runs[0].Results[0].Level != "error" {
 		t.Fatalf("unexpected level: %+v", decoded.Runs[0].Results)
+	}
+	if decoded.Runs[0].Properties["levels_reference"] != StandardLevelsURL {
+		t.Fatalf("missing standard reference: %+v", decoded.Runs[0].Properties)
 	}
 }
 
@@ -145,5 +153,38 @@ func TestCBOMUsesCycloneDX17(t *testing.T) {
 	}
 	if len(decoded.Components) != 1 || decoded.Components[0].BOMRef != "algorithm:rsa" || decoded.Components[0].CryptoProperties.AssetType != "algorithm" {
 		t.Fatalf("unexpected components: %+v", decoded.Components)
+	}
+}
+
+func TestTextColorOption(t *testing.T) {
+	var plain bytes.Buffer
+	if err := WriteText(&plain, sampleReport()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain.String(), "\x1b[") {
+		t.Fatal("plain text must not contain ANSI escapes")
+	}
+	var colored bytes.Buffer
+	if err := WriteTextOptions(&colored, sampleReport(), TextOptions{Color: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(colored.String(), "\x1b[") {
+		t.Fatal("colored text must contain ANSI escapes")
+	}
+}
+
+func TestWritePDF(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WritePDF(&buf, sampleReport()); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(buf.Bytes(), []byte("%PDF-")) {
+		t.Fatalf("unexpected PDF header: %q", buf.Bytes()[:min(8, buf.Len())])
+	}
+	if !bytes.Contains(buf.Bytes(), []byte("%%EOF")) {
+		t.Fatal("PDF is missing EOF")
+	}
+	if buf.Len() < 1000 {
+		t.Fatalf("PDF is too small: %d bytes", buf.Len())
 	}
 }

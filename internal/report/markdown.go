@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
@@ -16,7 +15,14 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "**Level:** %d (%s)\n\n", report.Level, knownLabel(report.Known)); err != nil {
+	standard := report.Standard
+	if standard.Name == "" {
+		standard = DefaultStandard()
+	}
+	if _, err := fmt.Fprintf(w, "**Level:** %d (%s)\n\n", report.Level, strings.ToUpper(knownLabel(report.Known))); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "**Standard:** [%s](%s)\n\n", standard.Label(), standard.LevelsReference); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, "> Scanner evidence, not a certification. Review the coverage and the evidence before changing production systems."); err != nil {
@@ -48,7 +54,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 
-	if _, err := fmt.Fprintln(w, "## Status summary"); err != nil {
+	if _, err := fmt.Fprintln(w, "## Summary"); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w); err != nil {
@@ -60,7 +66,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintln(w, "| --- | --- |"); err != nil {
 		return err
 	}
-	for _, status := range sortedStatuses(report.ByStatus) {
+	for _, status := range orderedStatuses(report.ByStatus) {
 		if _, err := fmt.Fprintf(w, "| %s | %d |\n", status, report.ByStatus[status]); err != nil {
 			return err
 		}
@@ -86,11 +92,8 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		if _, err := fmt.Fprintln(w, "| --- | --- | --- | --- |"); err != nil {
 			return err
 		}
-		counts := make(map[string]int)
-		for _, occurrence := range report.Occurrences {
-			counts[occurrence.AlgorithmID]++
-		}
-		for _, algorithmInfo := range report.Inventory {
+		counts := occurrenceCounts(report)
+		for _, algorithmInfo := range orderedInventory(report.Inventory) {
 			if _, err := fmt.Fprintf(w, "| `%s` | %s | %s | %d |\n", algorithmInfo.ID, algorithmInfo.Family, algorithmInfo.Status, counts[algorithmInfo.ID]); err != nil {
 				return err
 			}
@@ -100,15 +103,13 @@ func WriteMarkdown(w io.Writer, report Report) error {
 		return err
 	}
 
-	groups := make(map[string][]algorithm.Occurrence)
-	for _, occurrence := range report.Occurrences {
-		groups[occurrence.AlgorithmID] = append(groups[occurrence.AlgorithmID], occurrence)
-	}
+	groups := occurrenceGroups(report)
 	ids := make([]string, 0, len(groups))
-	for id := range groups {
-		ids = append(ids, id)
+	for _, algorithmInfo := range orderedInventory(report.Inventory) {
+		if len(groups[algorithmInfo.ID]) > 0 {
+			ids = append(ids, algorithmInfo.ID)
+		}
 	}
-	sort.Strings(ids)
 	if len(ids) > 0 {
 		if _, err := fmt.Fprintln(w, "## Evidence"); err != nil {
 			return err

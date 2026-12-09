@@ -119,3 +119,33 @@ func TestScanIncludeDeclared(t *testing.T) {
 		t.Fatalf("declared text was not reported:\n%s", stdout)
 	}
 }
+
+func TestScanColorAndPDF(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "main.go", "package main\nimport \"crypto/rsa\"\n")
+	code, stdout, stderr := run(t, "scan", dir, "--color", "always", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "\x1b[") {
+		t.Fatal("expected ANSI color output")
+	}
+	code, stdout, stderr = run(t, "scan", dir, "--color", "never", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if strings.Contains(stdout, "\x1b[") {
+		t.Fatal("unexpected ANSI color output")
+	}
+	code, stdout, stderr = run(t, "scan", dir, "--format", "pdf", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.HasPrefix(stdout, "%PDF-") {
+		t.Fatalf("unexpected PDF output prefix: %q", stdout[:min(8, len(stdout))])
+	}
+	code, stdout, stderr = run(t, "scan", dir, "--format", "md", "--fail-on", "none")
+	if code != 0 || !strings.Contains(stdout, "## Inventory") {
+		t.Fatalf("md alias failed: exit %d stdout=%q stderr=%s", code, stdout, stderr)
+	}
+}

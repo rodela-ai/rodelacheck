@@ -2,7 +2,6 @@ package report
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"sort"
 
@@ -10,7 +9,7 @@ import (
 	"github.com/rodela-ai/rodelacheck/internal/engine"
 )
 
-const SchemaVersion = "2"
+const SchemaVersion = "3"
 
 type Report struct {
 	SchemaVersion string                 `json:"schema_version"`
@@ -18,6 +17,7 @@ type Report struct {
 	Version       string                 `json:"version"`
 	Profile       string                 `json:"profile,omitempty"`
 	Root          string                 `json:"root,omitempty"`
+	Standard      Standard               `json:"standard"`
 	Level         int                    `json:"level"`
 	Known         bool                   `json:"known"`
 	FilesListed   int                    `json:"files_listed"`
@@ -67,6 +67,7 @@ func New(result engine.Result, profile, root, toolVersion string) Report {
 		Version:       toolVersion,
 		Profile:       profile,
 		Root:          root,
+		Standard:      DefaultStandard(),
 		Level:         result.Verdict.Level,
 		Known:         result.Verdict.Known,
 		FilesListed:   result.FilesListed,
@@ -86,87 +87,9 @@ func WriteJSON(w io.Writer, report Report) error {
 	return encoder.Encode(report)
 }
 
-func WriteText(w io.Writer, report Report) error {
-	if _, err := fmt.Fprintf(w, "Post-quantum readiness: level %d (%s)\n", report.Level, knownLabel(report.Known)); err != nil {
-		return err
-	}
-	if report.Profile != "" {
-		if _, err := fmt.Fprintf(w, "Profile: %s\n", report.Profile); err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintf(w, "Files: %d listed, %d scanned, %d skipped\n", report.FilesListed, report.Coverage.FilesScanned, report.Coverage.FilesSkipped); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "Occurrences: %d\n", len(report.Occurrences)); err != nil {
-		return err
-	}
-	if report.Baselined > 0 {
-		if _, err := fmt.Fprintf(w, "Baselined: %d\n", report.Baselined); err != nil {
-			return err
-		}
-	}
-	statuses := sortedStatuses(report.ByStatus)
-	for _, status := range statuses {
-		if _, err := fmt.Fprintf(w, "  %s: %d\n", status, report.ByStatus[status]); err != nil {
-			return err
-		}
-	}
-	for _, occurrence := range report.Occurrences {
-		location := occurrence.Path
-		if occurrence.Line > 0 {
-			location = fmt.Sprintf("%s:%d", location, occurrence.Line)
-			if occurrence.Column > 0 {
-				location = fmt.Sprintf("%s:%d", location, occurrence.Column)
-			}
-		}
-		if _, err := fmt.Fprintf(w, "\n%s: %s [%s] %s\n", location, occurrence.Status, occurrence.AlgorithmID, occurrence.Message); err != nil {
-			return err
-		}
-		if occurrence.Evidence != "" {
-			if _, err := fmt.Fprintf(w, "  evidence: %s\n", occurrence.Evidence); err != nil {
-				return err
-			}
-		}
-		if _, err := fmt.Fprintf(w, "  confidence: %s (%s)\n", occurrence.Confidence, occurrence.EvidenceKind); err != nil {
-			return err
-		}
-	}
-	if len(report.Coverage.Kinds) > 0 {
-		if _, err := fmt.Fprintf(w, "\nEvaluated kinds: %v\n", report.Coverage.Kinds); err != nil {
-			return err
-		}
-	}
-	for _, reason := range report.Coverage.NotEvaluated {
-		if _, err := fmt.Fprintf(w, "Not evaluated: %s\n", reason); err != nil {
-			return err
-		}
-	}
-	for _, message := range report.Errors {
-		if _, err := fmt.Fprintf(w, "error: %s\n", message); err != nil {
-			return err
-		}
-	}
-	for _, message := range report.Warnings {
-		if _, err := fmt.Fprintf(w, "warning: %s\n", message); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func knownLabel(known bool) string {
 	if known {
 		return "evaluated"
 	}
 	return "unknown"
-}
-
-func sortedStatuses(byStatus map[string]int) []string {
-	statuses := make([]string, 0, len(byStatus))
-	for status := range byStatus {
-		statuses = append(statuses, status)
-	}
-	sort.Strings(statuses)
-	return statuses
 }

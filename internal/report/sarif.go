@@ -17,8 +17,9 @@ type sarifLog struct {
 }
 
 type sarifRun struct {
-	Tool    sarifTool     `json:"tool"`
-	Results []sarifResult `json:"results"`
+	Tool       sarifTool      `json:"tool"`
+	Results    []sarifResult  `json:"results"`
+	Properties map[string]any `json:"properties,omitempty"`
 }
 
 type sarifTool struct {
@@ -141,6 +142,10 @@ func WriteSARIF(w io.Writer, report Report) error {
 		}
 		results = append(results, result)
 	}
+	standard := report.Standard
+	if standard.Name == "" {
+		standard = DefaultStandard()
+	}
 	run := sarifRun{
 		Tool: sarifTool{Driver: sarifDriver{
 			Name:           "rodelacheck",
@@ -149,6 +154,11 @@ func WriteSARIF(w io.Writer, report Report) error {
 			Rules:          rules,
 		}},
 		Results: results,
+		Properties: map[string]any{
+			"standard":           standard.Label(),
+			"standard_reference": standard.Reference,
+			"levels_reference":   standard.LevelsReference,
+		},
 	}
 	return json.NewEncoder(w).Encode(sarifLog{
 		Schema:  sarifSchema,
