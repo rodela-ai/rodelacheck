@@ -98,6 +98,9 @@ func (e *PatternExtractor) Extract(ctx context.Context, in Input) ([]algorithm.O
 				continue
 			}
 			start, end := match[0], match[1]
+			if (in.Kind == algorithm.KindCode || in.Kind == algorithm.KindConfig || in.Kind == algorithm.KindGateway) && inComment(in.Content, start) {
+				continue
+			}
 			line, column := check.LineColumn(in.Content, start)
 			key := algorithmInfo.ID + "|" + pattern.ID + "|" + itoa(line)
 			if seen[key] {
@@ -144,6 +147,23 @@ func (e *PatternExtractor) Extract(ctx context.Context, in Input) ([]algorithm.O
 		return occurrences[i].PatternID < occurrences[j].PatternID
 	})
 	return occurrences, nil
+}
+
+func inComment(content []byte, offset int) bool {
+	lineStart := offset
+	for lineStart > 0 && content[lineStart-1] != '\n' {
+		lineStart--
+	}
+	prefix := content[lineStart:offset]
+	for i := 0; i < len(prefix); i++ {
+		if prefix[i] == '#' {
+			return true
+		}
+		if prefix[i] == '/' && i+1 < len(prefix) && (prefix[i+1] == '/' || prefix[i+1] == '*') {
+			return true
+		}
+	}
+	return false
 }
 
 func isTestPath(file string) bool {

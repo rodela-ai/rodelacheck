@@ -115,3 +115,19 @@ func TestExtractGenericGroupsDoesNotMatch(t *testing.T) {
 		t.Fatalf("generic groups must not match: %+v", occurrences)
 	}
 }
+
+func TestExtractIgnoresCodeComments(t *testing.T) {
+	catalog, patterns := loadPatterns(t)
+	extractor := NewPatternExtractor(catalog, patterns)
+	occurrences, err := extractor.Extract(context.Background(), Input{
+		Path:    "main.go",
+		Kind:    algorithm.KindCode,
+		Content: []byte("// rsa.GenerateKey is only an example\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occurrences) != 0 {
+		t.Fatalf("comment produced an occurrence: %+v", occurrences)
+	}
+}
