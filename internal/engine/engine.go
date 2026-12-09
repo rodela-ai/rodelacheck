@@ -162,6 +162,9 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	for reason := range notEvaluated {
 		result.Coverage.NotEvaluated = append(result.Coverage.NotEvaluated, reason)
 	}
+	if !opts.IncludeDeclared {
+		result.Coverage.NotEvaluated = append(result.Coverage.NotEvaluated, "declared text and prompts (disabled)")
+	}
 	sort.Strings(result.Coverage.NotEvaluated)
 	if err := ctx.Err(); err != nil {
 		return result, err
