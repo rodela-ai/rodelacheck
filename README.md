@@ -1,46 +1,32 @@
 # Rodela Check
 
-`rodelacheck` is a post-quantum readiness scanner for Git repositories and Linux supply chains. It reads code and configuration, applies explainable rules, and reports findings with evidence, confidence and remediation. It does not execute the scanned code, modify files or issue certifications.
+Rodela Check is a post-quantum readiness scanner for Git repositories and Linux supply chains. It reads code and configuration, applies explainable checks, and reports what still depends on classical cryptography.
+
+It is a scanner, not a certification. It does not modify the code it reads and it does not claim that a repository is post-quantum.
 
 ## Why it exists
 
-Hybrid key exchange is already the default in current distributions. The gap is authentication: TLS certificates, SSH host keys, package signing, kernel modules, Secure Boot and trust anchors. Rodela Check prioritises that gap and separates it from transport encryption.
+Most current Linux distributions already use hybrid post-quantum key exchange for TLS and SSH. That part is moving quickly.
 
-The working date is 2029 for authentication, not 2035. Google, Cloudflare and Sigstore have adopted 2029; NIST keeps 2030 and 2035; the NSA asks for 2027 and 2030 for national security systems. Rodela Check uses those calendars as profiles, not as promises.
+The harder part is authentication. Certificates, SSH host keys, package signing, kernel modules, Secure Boot and trust anchors still depend on RSA, ECDSA or Ed25519. Those signatures are the part a quantum computer can forge. Rodela Check focuses on that gap.
 
-## Installation
+The working date for exposed systems is 2029, not 2035. NIST keeps 2030 and 2035 as the formal deadlines. Google, Cloudflare and Sigstore have adopted 2029 for authentication. The tool uses those calendars as profiles, not as promises.
 
-Phase 1 covers Debian and Ubuntu, Arch Linux, Homebrew on macOS and Linux, and Windows through the release zip.
+## What it checks
 
-### Debian and Ubuntu with APT
+v0.1.0 has 30 checks in five families:
 
-```bash
-curl -fsSL https://rodela-ai.github.io/rodelacheck/apt/rodelacheck-archive-keyring.gpg \
-  | sudo gpg --dearmor -o /usr/share/keyrings/rodelacheck.gpg
-echo "deb [signed-by=/usr/share/keyrings/rodelacheck.gpg] https://rodela-ai.github.io/rodelacheck/apt stable main" \
-  | sudo tee /etc/apt/sources.list.d/rodelacheck.list
-sudo apt update
-sudo apt install rodelacheck
-```
+- `transport`: TLS versions, static RSA, TLS groups and old TLS libraries.
+- `ssh`: OpenSSH versions, key exchange, host keys, CA signatures and user keys.
+- `pki`: RSA, ECDSA, Ed25519, SHA-1 certificates and long-lived certificates.
+- `deps`: Go, OpenSSL, GnuTLS, NSS, Java and Node.js versions.
+- `linux-supply`: RPM, APT, AUR, kernel module signing, IMA/EVM, Secure Boot and crypto policies.
 
-The APT repository is published after the signing GPG key is configured. Until then, use the release `.deb`:
+Run `rodelacheck checks list` for the exact IDs. Run `rodelacheck checks explain <id>` for the description, evidence and remediation of one check.
 
-```bash
-sudo dpkg -i rodelacheck_0.1.0_linux_amd64.deb
-sudo apt-get -f install
-```
+## Install
 
-### Arch Linux with AUR
-
-```bash
-yay -S rodelacheck-bin
-# or
-paru -S rodelacheck-bin
-```
-
-The PKGBUILD lives in `packaging/aur/PKGBUILD`. The package is published on AUR as `rodelacheck-bin`.
-
-### Homebrew on macOS and Linux
+### Homebrew on macOS or Linux
 
 ```bash
 brew tap rodela-ai/rodelacheck
@@ -49,89 +35,93 @@ brew install rodela-ai/rodelacheck/rodelacheck
 rodelacheck version
 ```
 
-The tap is `rodela-ai/homebrew-rodelacheck`. The formula downloads the release binaries and verifies their SHA256. Homebrew 6 requires explicit trust for third-party taps; `brew trust` does that for one formula.
+Homebrew 6 asks for explicit trust in third-party taps. `brew trust` only trusts this formula.
+
+### Arch Linux
+
+```bash
+yay -S rodelacheck-bin
+rodelacheck version
+```
+
+The AUR package is `rodelacheck-bin`. It installs the release binary and verifies its SHA256.
+
+### Debian and Ubuntu
+
+Download the `.deb` for your architecture from the [latest release](https://github.com/rodela-ai/rodelacheck/releases/latest), then install it:
+
+```bash
+sudo dpkg -i rodelacheck_<version>_linux_amd64.deb
+sudo apt-get -f install
+rodelacheck version
+```
+
+The signed APT repository is not published yet. Use the release `.deb` until it is.
 
 ### Windows
 
-Download `rodelacheck_0.1.0_windows_amd64.zip` from GitHub Releases, verify the SHA256 with `checksums.txt`, unzip it and add the folder to `PATH`. Chocolatey is phase 2 and is not published in v0.1.0.
+Download `rodelacheck_<version>_windows_amd64.zip` from the latest release, verify the SHA256 with `checksums.txt`, unzip it and add the folder to `PATH`.
 
-### Verify a release
-
-Each release publishes `rodelacheck_<version>_checksums.txt`, a Sigstore bundle and an SLSA attestation. To verify:
-
-```bash
-cosign verify-blob \
-  --bundle rodelacheck_0.1.0_checksums.txt.sigstore.json \
-  --certificate-identity-regexp 'https://github.com/rodela-ai/rodelacheck/.github/workflows/release.yml@refs/tags/v.*' \
-  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  rodelacheck_0.1.0_checksums.txt
-
-gh attestation verify rodelacheck_0.1.0_linux_amd64.tar.gz \
-  --repo rodela-ai/rodelacheck
-```
-
-The Sigstore bundle covers the checksum file. The SLSA attestation covers the tar.gz archives; `.deb`, the Windows zip and the checksums are verified with SHA256. `gh attestation verify` requires a recent GitHub CLI with the `attestation` command; upgrade `gh` if the subcommand is missing. Package signatures for `.deb`, APT and AUR remain classical. Rodela Check does not claim that those signatures are post-quantum.
-
-## Usage
+## Run your first scan
 
 ```bash
 # Scan the current repository with the default profile
 rodelacheck scan .
 
-# auth-2029 profile and SARIF output for GitHub Code Scanning
-rodelacheck scan . --profile auth-2029 --format sarif --output rodelacheck.sarif
+# Scan another directory
+rodelacheck scan path/to/repository
 
-# Only files changed in a pull request
-rodelacheck scan --diff origin/main...HEAD --format json
+# Only the files changed in a pull request
+rodelacheck scan --diff origin/main...HEAD
 
-# A specific commit or tag, without checkout
-rodelacheck scan --rev v0.1.0 --format json
-
-# List and explain checks
-rodelacheck checks list
-rodelacheck checks explain ssh.hostkey_no_mldsa
+# A commit, tag or branch without checkout
+rodelacheck scan --rev v0.1.0
 ```
 
-## Git mode
+The default output is text. For automation, use JSON or SARIF:
 
-`rodelacheck scan .` detects the repository and analyses only versioned files. It respects `.gitignore`. `--all` adds untracked files. `--rev` reads a commit, tag or branch directly from Git objects, without checkout. `--diff` analyses only files changed between two revisions.
+```bash
+rodelacheck scan . --format json --output report.json
+rodelacheck scan . --format sarif --output report.sarif
+```
 
-The backend uses the `git` binary with `ls-files`, `ls-tree` and `cat-file --batch`, `-z` arguments and a sanitised environment. It does not execute hooks, external filters, `fsmonitor` or code from the scanned repository. If Git is unavailable, the scanner falls back to directory mode; `--rev` and `--diff` fail with a clear error.
+## Read the results
+
+Each finding has a path, a line, a severity, a check ID, a message and the evidence that triggered it. The four severity levels are:
+
+- `critical`: a known broken algorithm or immediate exposure.
+- `high`: a clear dependency on cryptography that must be replaced.
+- `medium`: a configuration or supply-chain risk.
+- `low`: hygiene or debt.
+- `info`: context without an immediate action.
+
+Confidence describes the quality of the evidence, not the importance of the finding. A high-severity finding with low confidence still deserves a look.
+
+Run `rodelacheck checks explain <id>` to see what the check means and how to fix it. If the team only reads one thing, read the `critical` and `high` findings first.
+
+Use a baseline to stop old findings from hiding new ones:
+
+```bash
+rodelacheck scan . --write-baseline baseline.json
+rodelacheck scan . --baseline baseline.json --fail-on high
+```
+
+`--fail-on high` returns exit code 1 when a high or critical finding is present. That is how the scanner fits into CI.
 
 ## Profiles
 
-| Profile | Use | Dates |
-| --- | --- | --- |
-| `nist` | NIST IR 8547 and OMB M-26-15 | 2030 key establishment, 2031 signatures, 2035 retirement |
-| `cnsa2` | NSA CNSA 2.0 | 2027 new systems, 2030 legacy |
-| `ai-resilience` | Defence in depth against AI-assisted cryptanalysis | High level, hybrids, diversity and agility |
-| `auth-2029` | Google, Cloudflare and Sigstore calendar | 2029 authentication |
+- `nist`: NIST IR 8547 and OMB M-26-15. Key establishment in 2030, signatures in 2031, retirement in 2035.
+- `cnsa2`: NSA CNSA 2.0. New national security systems in 2027, legacy systems in 2030.
+- `ai-resilience`: defence in depth against AI-assisted cryptanalysis. Highest practical level, hybrids, diversity and agility.
+- `auth-2029`: authentication first. The 2029 calendar used by Google, Cloudflare and Sigstore.
 
-`nist`, `cnsa2` and `ai-resilience` share all 30 checks because the rules are cross-cutting; the policy interpretation changes. `auth-2029` excludes the 6 dependency checks and keeps the 24 transport, SSH, PKI and Linux supply chain checks.
-
-## Checks
-
-v0.1.0 has exactly 30 checks in 5 families:
-
-1. `transport`: TLS 1.0/1.1, TLS 1.2 without TLS 1.3, static RSA, groups without `X25519MLKEM768`, old OpenSSL and GnuTLS.
-2. `ssh`: OpenSSH older than 10.0, `KexAlgorithms` without ML-KEM, host keys and CA without ML-DSA, `WarnWeakCrypto` disabled, classical SSH keys.
-3. `pki`: RSA smaller than 3072 bits, ECDSA, Ed25519, SHA-1 certificates and classical certificates that cross 2030.
-4. `deps`: Go, OpenSSL, GnuTLS, NSS, Java and Node.js older than the post-quantum minimum.
-5. `linux-supply`: RPM without RPMv6 and ML-DSA, APT with classical signing, PKGBUILD with classical OpenPGP, kernel modules with RSA or ECDSA, `MODULE_SIG_FORCE` disabled, IMA/EVM with SHA-1, Secure Boot without ML-DSA and crypto policies without `:PQ`. Kernel checks only evaluate explicit options; a configuration fragment without the option is not interpreted as a default value.
-
-The 30-rule limit is deliberate. CBOM, DNSSEC, VPN, Sigstore PQC and live host scanning are planned for v0.2.
-
-## Output
-
-- `text`: human-readable, with path, line, severity, ID, message and evidence.
-- `json`: stable schema, sorted by path, line and check ID.
-- `sarif`: valid SARIF 2.1.0 with rules and results.
-
-All outputs are deterministic. `--fail-on` returns 1 when a finding is at or above the selected severity. `--baseline` hides known findings and `--write-baseline` saves them.
+```bash
+rodelacheck scan . --profile auth-2029
+```
 
 ## Configuration
 
-`rodelacheck.yaml` in the project root:
+Put a `rodelacheck.yaml` in the project root:
 
 ```yaml
 profile: auth-2029
@@ -148,17 +138,28 @@ severity_overrides:
   pki.cert_expiry_2030: high
 ```
 
-Unknown fields fail. Check IDs must exist. Profiles select checks by tag; `checks` and `exclude` refine the selection without editing rules.
+Unknown fields fail. Check IDs must exist. `checks` and `exclude` refine the profile without editing rules.
+
+## Git mode
+
+`rodelacheck scan .` detects a Git repository and reads only versioned files. It respects `.gitignore`. `--all` adds untracked files. `--rev` and `--diff` read Git objects directly, without a checkout.
+
+The scanner uses the `git` binary and a sanitised environment. It does not run hooks, external filters, fsmonitor or any code from the scanned repository. If Git is not available, it falls back to directory mode.
+
+## Verify a release
+
+Every release publishes SHA256 checksums, a Sigstore bundle and an SLSA attestation. The commands are in [docs/install.md](docs/install.md#release-verification).
+
+Package signatures for `.deb`, APT and AUR are still classical. The tool does not claim that they are post-quantum.
 
 ## Limits
 
-- It is not a certification. It does not claim that a repository is post-quantum.
-- It does not auto-fix.
+- It is not a certification and does not prove that a repository is post-quantum.
+- It does not auto-fix anything.
 - It does not scan live hosts, firmware, `/etc`, `/boot` or the TPM.
 - It does not execute code from the scanned repository.
-- It does not detect every cryptographic use inside binaries or dynamic dependencies.
-- APT, AUR and Homebrew package signatures remain classical.
-- Git mode requires Git 2.25 or later for `--rev` and `--diff`.
+- It does not find every cryptographic call inside compiled binaries or dynamic dependencies.
+- Git mode needs Git 2.25 or later for `--rev` and `--diff`.
 
 ## Development
 
@@ -169,7 +170,7 @@ go build -o bin/rodelacheck ./cmd/rodelacheck
 ./bin/rodelacheck scan . --fail-on none
 ```
 
-To add a check, see `docs/extension-guide.md`. To package, see `docs/install.md` and `packaging/`. The English article is in `article/en.md`; the Spanish version was removed under the all-English project rule.
+To add a check, read [docs/extension-guide.md](docs/extension-guide.md).
 
 ## License
 
