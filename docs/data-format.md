@@ -6,12 +6,16 @@ Rodela Check is data-driven. The algorithm catalog and the detection patterns ar
 
 ```text
 data/
+  MANIFEST.yaml
+  VERSION
   algorithms.yaml
   patterns/
     code.yaml
 ```
 
-The directory must contain `algorithms.yaml` and at least one YAML file under `patterns/`.
+The directory must contain `MANIFEST.yaml`, `VERSION`, `algorithms.yaml` and at least one YAML file under `patterns/`.
+
+`MANIFEST.yaml` records the data version, the catalog version and the SHA256 of every data file. `rodelacheck db update` downloads, verifies and atomically installs a data package; `rodelacheck db verify` checks the active package. If the cache is absent or invalid, the embedded snapshot is used and scanning continues offline.
 
 ## Algorithm catalog
 
@@ -48,6 +52,8 @@ A pattern is a mapping from an artifact to an algorithm. It is not a free-form f
   context: code
   confidence: high
   message: "RSA usage in source code."
+  source: "RPRS 0.1"
+  reviewed: "2026-12-09"
 ```
 
 Fields:
@@ -60,6 +66,8 @@ Fields:
 - `context`: code, config, gateway, signature, or declared.
 - `confidence`: high, medium, or low.
 - `message`: human-readable description.
+- `source`: the source of the detector.
+- `reviewed`: the date the detector was reviewed.
 
 The loader rejects invalid regexes, unknown algorithms, duplicate pattern IDs, invalid artifacts, and invalid confidences.
 

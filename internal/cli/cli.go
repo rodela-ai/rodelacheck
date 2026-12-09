@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -13,10 +12,10 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/rodela-ai/rodelacheck/data"
 	"github.com/rodela-ai/rodelacheck/internal/algorithm"
 	"github.com/rodela-ai/rodelacheck/internal/baseline"
 	"github.com/rodela-ai/rodelacheck/internal/config"
+	"github.com/rodela-ai/rodelacheck/internal/datastore"
 	"github.com/rodela-ai/rodelacheck/internal/engine"
 	"github.com/rodela-ai/rodelacheck/internal/report"
 	"github.com/rodela-ai/rodelacheck/internal/source"
@@ -57,6 +56,7 @@ Usage:
   rodelacheck algorithms explain <id>
   rodelacheck db info
   rodelacheck db verify
+  rodelacheck db update [--url URL] [--sha256 HEX]
   rodelacheck version
 
 Run "rodelacheck scan --help" for scan options.
@@ -64,7 +64,7 @@ Run "rodelacheck scan --help" for scan options.
 }
 
 func runAlgorithms(args []string, stdout, stderr io.Writer) int {
-	catalog, err := algorithm.LoadCatalogFS(data.FS, "algorithms.yaml")
+	catalog, _, err := loadData("")
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
@@ -119,20 +119,72 @@ func runAlgorithms(args []string, stdout, stderr io.Writer) int {
 }
 
 func runDB(args []string, stdout, stderr io.Writer) int {
-	catalog, patterns, err := loadData("")
+	if len(args) > 0 && args[0] == "update" {
+		fs := flag.NewFlagSet("db update", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		url := fs.String("url", datastore.DefaultURL, "data archive URL or local file")
+		sha := fs.String("sha256", "", "expected SHA256 of the data archive")
+		if err := fs.Parse(args[1:]); err != nil {
+			if err == flag.ErrHelp {
+				return 0
+			}
+			return 2
+		}
+		store, err := datastore.Update(*url, *sha)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: update data: %v\n", err)
+			return 2
+		}
+		fmt.Fprintf(stdout, "data updated: version %s, source %s\n", store.Version, store.Dir)
+		return 0
+	}
+
+	explicit := ""
+	if len(args) > 0 {
+		switch args[0] {
+		case "info", "verify":
+		default:
+			fmt.Fprintf(stderr, "unknown db command %q\n", args[0])
+			return 2
+		}
+	}
+	for i := 1; i < len(args); i++ {
+		if args[i] == "--data" && i+1 < len(args) {
+			explicit = args[i+1]
+			i++
+		}
+	}
+	store, err := openData(explicit)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	catalog, patterns, err := loadStore(store)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
 	if len(args) == 0 || args[0] == "info" {
+		manifest, _ := datastore.Info(store)
+		fmt.Fprintf(stdout, "source: %s\n", store.Source)
+		fmt.Fprintf(stdout, "data version: %s\n", store.Version)
 		fmt.Fprintf(stdout, "catalog version: %d\n", catalog.Version)
 		fmt.Fprintf(stdout, "catalog updated: %s\n", catalog.Updated)
 		fmt.Fprintf(stdout, "algorithms: %d\n", len(catalog.All()))
 		fmt.Fprintf(stdout, "patterns: %d\n", len(patterns.IDs()))
+		fmt.Fprintf(stdout, "manifest files: %d\n", len(manifest.Files))
+		if status := datastore.CacheStatus(); status != "empty" {
+			fmt.Fprintf(stdout, "cache: %s\n", status)
+		}
 		return 0
 	}
 	if args[0] == "verify" {
-		fmt.Fprintf(stdout, "catalog and patterns verified: %d algorithms, %d patterns\n", len(catalog.All()), len(patterns.IDs()))
+		manifest, err := datastore.Verify(store)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 2
+		}
+		fmt.Fprintf(stdout, "data verified: version %s, %d files, %d algorithms, %d patterns\n", manifest.Version, len(manifest.Files), len(catalog.All()), len(patterns.IDs()))
 		return 0
 	}
 	fmt.Fprintf(stderr, "unknown db command %q\n", args[0])
@@ -150,7 +202,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		baselineFlag        = fs.String("baseline", "", "baseline file to suppress known occurrences")
 		writeBaselineFlag   = fs.String("write-baseline", "", "write current occurrences as a baseline file")
 		configFlag          = fs.String("config", "", "config file (default: rodelacheck.yaml in the scan root)")
-		dataFlag            = fs.String("data", "", "data directory with algorithms.yaml and patterns/")
+		dataFlag            = fs.String("data", "", "data directory with MANIFEST.yaml, algorithms.yaml and patterns/")
 		excludeAlgoFlag     = fs.String("exclude-algorithms", "", "comma-separated algorithm IDs to exclude")
 		allFlag             = fs.Bool("all", false, "include untracked files in Git working-tree mode")
 		revFlag             = fs.String("rev", "", "scan a Git revision without checkout")
@@ -333,29 +385,35 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func loadData(dir string) (*algorithm.Catalog, *algorithm.PatternSet, error) {
-	var fsys fs.FS
-	if dir != "" {
-		info, err := os.Stat(dir)
-		if err != nil {
-			return nil, nil, err
-		}
-		if !info.IsDir() {
-			return nil, nil, fmt.Errorf("%s: not a directory", dir)
-		}
-		fsys = os.DirFS(dir)
-	} else {
-		fsys = data.FS
+func openData(explicit string) (datastore.Store, error) {
+	store, err := datastore.Open(explicit)
+	if err != nil {
+		return datastore.Store{}, err
 	}
-	catalog, err := algorithm.LoadCatalogFS(fsys, "algorithms.yaml")
+	if _, err := datastore.Verify(store); err != nil {
+		return datastore.Store{}, err
+	}
+	return store, nil
+}
+
+func loadStore(store datastore.Store) (*algorithm.Catalog, *algorithm.PatternSet, error) {
+	catalog, err := algorithm.LoadCatalogFS(store.FS, "algorithms.yaml")
 	if err != nil {
 		return nil, nil, err
 	}
-	patterns, err := algorithm.LoadPatternsFS(fsys, "patterns", catalog)
+	patterns, err := algorithm.LoadPatternsFS(store.FS, "patterns", catalog)
 	if err != nil {
 		return nil, nil, err
 	}
 	return catalog, patterns, nil
+}
+
+func loadData(dir string) (*algorithm.Catalog, *algorithm.PatternSet, error) {
+	store, err := openData(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	return loadStore(store)
 }
 
 type failPolicy struct {

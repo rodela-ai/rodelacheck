@@ -44,6 +44,7 @@ type capability struct {
 	hybrid    bool
 	classical bool
 	broken    bool
+	unknown   bool
 }
 
 func (c *capability) observe(status Status) {
@@ -54,9 +55,15 @@ func (c *capability) observe(status Status) {
 		c.hybrid = true
 	case StatusQuantumBroken, StatusClassicallyBroken:
 		c.broken = true
+	case StatusUnknown, StatusCandidate:
+		c.unknown = true
 	default:
 		c.classical = true
 	}
+}
+
+func (c capability) known() bool {
+	return c.pqc || c.hybrid || c.classical || c.broken
 }
 
 func (c capability) hasPQC() bool {
@@ -64,11 +71,11 @@ func (c capability) hasPQC() bool {
 }
 
 func (c capability) purePQC() bool {
-	return c.pqc && !c.hybrid && !c.classical && !c.broken
+	return c.pqc && !c.hybrid && !c.classical && !c.broken && !c.unknown
 }
 
 func (c capability) hasClassicalFallback() bool {
-	return c.classical || c.broken
+	return c.classical || c.broken || c.unknown
 }
 
 func SortOccurrences(occurrences []Occurrence) {
@@ -128,6 +135,10 @@ func Evaluate(occurrences []Occurrence) Verdict {
 
 	switch {
 	case hasKEX && !hasSig:
+		if !kex.known() {
+			verdict.Known = false
+			return verdict
+		}
 		if !kex.hasPQC() {
 			verdict.Level = 0
 			return verdict
@@ -136,12 +147,20 @@ func Evaluate(occurrences []Occurrence) Verdict {
 		// to claim a level that requires both. Keep the result unknown.
 		verdict.Known = false
 	case !hasKEX && hasSig:
+		if !sig.known() {
+			verdict.Known = false
+			return verdict
+		}
 		if !sig.hasPQC() {
 			verdict.Level = 0
 			return verdict
 		}
 		verdict.Known = false
 	case hasKEX && hasSig:
+		if !kex.known() || !sig.known() {
+			verdict.Known = false
+			return verdict
+		}
 		if !kex.hasPQC() {
 			verdict.Level = 0
 			return verdict

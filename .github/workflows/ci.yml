@@ -38,6 +38,11 @@ jobs:
         run: python3 -m json.tool /tmp/report.sarif > /dev/null
       - name: List algorithms
         run: ./bin/rodelacheck algorithms list
+      - name: RPRS conformance
+        run: |
+          git clone --depth 1 https://github.com/rodela-ai/rprs-catalog.git "$RUNNER_TEMP/rprs-catalog"
+          python3 -m pip install --quiet --user pyyaml
+          python3 "$RUNNER_TEMP/rprs-catalog/conformance/run.py" --rodelacheck ./bin/rodelacheck
 
   git-mode:
     runs-on: ubuntu-latest

@@ -62,7 +62,7 @@ paru -S rodelacheck-bin
 rodelacheck version
 ```
 
-The PKGBUILD is in `packaging/aur/PKGBUILD`. It uses the release binaries and verifies their SHA256. The package is published on AUR as `rodelacheck-bin`.
+The PKGBUILD template is in `packaging/aur/PKGBUILD.tmpl`; the release workflow renders it with the published checksums and publishes `rodelacheck-bin` on AUR.
 
 ## Homebrew
 
@@ -73,7 +73,7 @@ brew install rodela-ai/rodelacheck/rodelacheck
 rodelacheck version
 ```
 
-The formula is in `packaging/homebrew/rodelacheck.rb`. It downloads the macOS Intel, macOS Apple Silicon, Linux amd64 and Linux arm64 binaries and verifies each SHA256. `brew trust` is required because Homebrew 6 requires explicit trust for third-party taps.
+The formula template is in `packaging/homebrew/rodelacheck.rb.tmpl`; the release workflow renders it into `rodela-ai/homebrew-rodelacheck`. It downloads the macOS Intel, macOS Apple Silicon, Linux amd64 and Linux arm64 binaries and verifies each SHA256. `brew trust` is required because Homebrew 6 requires explicit trust for third-party taps.
 
 ## Windows
 

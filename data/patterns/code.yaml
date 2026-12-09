@@ -10,6 +10,8 @@ patterns:
     confidence: high
     message: "RSA usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.ecdsa
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -20,6 +22,8 @@ patterns:
     confidence: high
     message: "ECDSA usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.eddsa
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -30,6 +34,8 @@ patterns:
     confidence: high
     message: "EdDSA usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.x25519
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -40,6 +46,8 @@ patterns:
     confidence: high
     message: "X25519 usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.x25519mlkem768
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -50,6 +58,8 @@ patterns:
     confidence: high
     message: "Hybrid X25519MLKEM768 usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.mlkem
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -60,6 +70,8 @@ patterns:
     confidence: high
     message: "ML-KEM usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.mldsa
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -70,6 +82,8 @@ patterns:
     confidence: high
     message: "ML-DSA usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.slhdsa
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -80,6 +94,8 @@ patterns:
     confidence: high
     message: "SLH-DSA usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.sha1
     artifact: code
     globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
@@ -89,6 +105,8 @@ patterns:
     confidence: medium
     message: "SHA-1 usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: code.sha256
     artifact: code
     globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
@@ -98,6 +116,8 @@ patterns:
     confidence: medium
     message: "SHA-256 usage in source code."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls10
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
@@ -107,6 +127,8 @@ patterns:
     confidence: high
     message: "TLS 1.0 configuration."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls11
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
@@ -116,6 +138,8 @@ patterns:
     confidence: high
     message: "TLS 1.1 configuration."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls12
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
@@ -125,6 +149,8 @@ patterns:
     confidence: high
     message: "TLS 1.2 configuration."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls13
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
@@ -134,6 +160,8 @@ patterns:
     confidence: high
     message: "TLS 1.3 configuration."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.ssh.rsa
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
@@ -143,6 +171,8 @@ patterns:
     confidence: high
     message: "SSH RSA algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.ssh.ecdsa
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
@@ -152,6 +182,8 @@ patterns:
     confidence: high
     message: "SSH ECDSA algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.ssh.eddsa
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
@@ -161,6 +193,8 @@ patterns:
     confidence: high
     message: "SSH Ed25519 algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.ssh.mlkem
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "sshd_config", "ssh_config"]
@@ -170,6 +204,8 @@ patterns:
     confidence: high
     message: "SSH hybrid key exchange."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.ssh.sntrup
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "sshd_config", "ssh_config"]
@@ -179,6 +215,8 @@ patterns:
     confidence: high
     message: "SSH NTRU Prime hybrid key exchange."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls.mlkem
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json"]
@@ -188,6 +226,8 @@ patterns:
     confidence: high
     message: "TLS hybrid group."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: config.tls.x25519
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json"]
@@ -197,6 +237,8 @@ patterns:
     confidence: high
     message: "TLS X25519 group."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.jwt.rs256
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -206,6 +248,8 @@ patterns:
     confidence: high
     message: "JWT RSA signature algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.jwt.es256
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -215,6 +259,8 @@ patterns:
     confidence: high
     message: "JWT ECDSA signature algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.jwt.eddsa
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -224,6 +270,8 @@ patterns:
     confidence: high
     message: "JWT EdDSA signature algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.jwt.mldsa
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -233,6 +281,8 @@ patterns:
     confidence: high
     message: "JWT ML-DSA signature algorithm."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.tls.mlkem
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -242,6 +292,8 @@ patterns:
     confidence: high
     message: "Gateway TLS hybrid group."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: gateway.tls.x25519
     artifact: gateway
     globs: ["*.json", "*.yaml", "*.yml", "*.conf"]
@@ -251,6 +303,8 @@ patterns:
     confidence: medium
     message: "Gateway TLS X25519 group."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.rsa
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -260,6 +314,8 @@ patterns:
     confidence: low
     message: "RSA mentioned in text or prompt."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.ecdsa
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -269,6 +325,8 @@ patterns:
     confidence: low
     message: "ECDSA mentioned in text or prompt."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.eddsa
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -278,6 +336,8 @@ patterns:
     confidence: low
     message: "EdDSA mentioned in text or prompt."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.mlkem
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -287,6 +347,8 @@ patterns:
     confidence: low
     message: "ML-KEM mentioned in text or prompt."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.mldsa
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -296,6 +358,8 @@ patterns:
     confidence: low
     message: "ML-DSA mentioned in text or prompt."
 
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"
   - id: text.x25519mlkem768
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
@@ -304,3 +368,5 @@ patterns:
     context: declared
     confidence: low
     message: "Hybrid key exchange mentioned in text or prompt."
+    source: "RPRS 0.1"
+    reviewed: "2026-12-09"

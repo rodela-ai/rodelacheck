@@ -70,8 +70,8 @@ func TestEvaluateCandidateDoesNotRaiseLevel(t *testing.T) {
 		occurrence(FamilyKEM, StatusCandidate, EvidenceDirect),
 		occurrence(FamilySignature, StatusPQC, EvidenceDirect),
 	})
-	if verdict.Level != 0 {
-		t.Fatalf("candidate algorithm must not raise level: %+v", verdict)
+	if verdict.Known || verdict.Level != 0 {
+		t.Fatalf("candidate algorithm must not produce a known level: %+v", verdict)
 	}
 }
 
@@ -134,5 +134,15 @@ func TestEvaluateSignatureOnlyClassicalIsLevel0(t *testing.T) {
 	verdict := Evaluate([]Occurrence{occurrence(FamilySignature, StatusQuantumBroken, EvidenceDirect)})
 	if !verdict.Known || verdict.Level != 0 {
 		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}
+
+func TestEvaluateUnknownIsUnknown(t *testing.T) {
+	verdict := Evaluate([]Occurrence{
+		occurrence(FamilyKeyExchange, StatusUnknown, EvidenceDirect),
+		occurrence(FamilySignature, StatusPQC, EvidenceDirect),
+	})
+	if verdict.Known {
+		t.Fatalf("unknown evidence must not produce a known level: %+v", verdict)
 	}
 }

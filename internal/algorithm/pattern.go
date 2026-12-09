@@ -22,6 +22,8 @@ type Pattern struct {
 	Context    string
 	Confidence check.Confidence
 	Message    string
+	Source     string
+	Reviewed   string
 
 	re    *regexp.Regexp
 	globs *check.GlobSet
@@ -42,6 +44,8 @@ type patternEntry struct {
 	Context    string   `yaml:"context"`
 	Confidence string   `yaml:"confidence"`
 	Message    string   `yaml:"message"`
+	Source     string   `yaml:"source"`
+	Reviewed   string   `yaml:"reviewed"`
 }
 
 type PatternSet struct {
@@ -110,6 +114,9 @@ func compilePattern(entry patternEntry, catalog *Catalog) (Pattern, error) {
 	if !kind.Valid() {
 		return Pattern{}, fmt.Errorf("%s: invalid artifact %q", entry.ID, entry.Artifact)
 	}
+	if strings.TrimSpace(entry.Source) == "" || strings.TrimSpace(entry.Reviewed) == "" {
+		return Pattern{}, fmt.Errorf("%s: source and reviewed are required", entry.ID)
+	}
 	if strings.TrimSpace(entry.Regex) == "" {
 		return Pattern{}, fmt.Errorf("%s: empty regex", entry.ID)
 	}
@@ -149,6 +156,8 @@ func compilePattern(entry patternEntry, catalog *Catalog) (Pattern, error) {
 		Context:    context,
 		Confidence: confidence,
 		Message:    message,
+		Source:     entry.Source,
+		Reviewed:   entry.Reviewed,
 		re:         re,
 		globs:      globs,
 	}, nil

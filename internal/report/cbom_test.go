@@ -67,8 +67,8 @@ func TestCBOMUsesAllowedPrimitivesAndOmitsProtocols(t *testing.T) {
 func TestCBOMFamilyValuesAreSchemaSafe(t *testing.T) {
 	allowed := map[string]bool{
 		"RSASSA-PSS": true, "ECDSA": true, "EdDSA": true, "DSA": true,
-		"FFDH": true, "ECDH": true, "ML-KEM": true, "HQC": true,
-		"ML-DSA": true, "Falcon": true, "SLH-DSA": true, "LMS": true,
+		"FFDH": true, "ECDH": true, "ML-KEM": true,
+		"ML-DSA": true, "SLH-DSA": true, "LMS": true,
 		"XMSS": true, "MD5": true, "SHA-1": true, "SHA-2": true,
 		"3DES": true, "RC4": true, "AES": true, "ChaCha20": true,
 	}

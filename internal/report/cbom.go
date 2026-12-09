@@ -22,12 +22,10 @@ var cbomFamilies = map[string]string{
 	"ml-kem-512":        "ML-KEM",
 	"ml-kem-768":        "ML-KEM",
 	"ml-kem-1024":       "ML-KEM",
-	"hqc":               "HQC",
 	"ml-dsa":            "ML-DSA",
 	"ml-dsa-44":         "ML-DSA",
 	"ml-dsa-65":         "ML-DSA",
 	"ml-dsa-87":         "ML-DSA",
-	"fn-dsa":            "Falcon",
 	"slh-dsa":           "SLH-DSA",
 	"slh-dsa-128s":      "SLH-DSA",
 	"lms":               "LMS",
@@ -107,7 +105,7 @@ func WriteCBOM(w io.Writer, report Report) error {
 				AssetType: "algorithm",
 				AlgorithmProperties: cbomAlgorithmProperties{
 					AlgorithmFamily: family,
-					Primitive:       cbomPrimitive(algorithmInfo.Family),
+					Primitive:       cbomPrimitiveFor(algorithmInfo.ID, algorithmInfo.Family),
 				},
 			},
 		}
@@ -141,6 +139,17 @@ func WriteCBOM(w io.Writer, report Report) error {
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(document)
+}
+
+func cbomPrimitiveFor(id string, family algorithm.Family) string {
+	switch id {
+	case "rc4":
+		return "stream-cipher"
+	case "chacha20-poly1305", "aes-128-gcm", "aes-256-gcm":
+		return "ae"
+	default:
+		return cbomPrimitive(family)
+	}
 }
 
 func cbomPrimitive(family algorithm.Family) string {

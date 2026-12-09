@@ -149,20 +149,28 @@ exclude_algorithms:
 
 `profile` is a label on the report. `include_declared` controls text and prompt scanning. `exclude_algorithms` removes specific algorithm IDs from the verdict and the report.
 
-## Data directory
+## Data and updates
 
-The algorithm catalog and detection patterns are embedded in the binary. To use a pinned or reviewed copy:
+The algorithm catalog and detection patterns are embedded in the binary as a pinned snapshot. They are also published as a versioned data package in `rprs-catalog`.
+
+Update the local cache explicitly:
+
+```bash
+rodelacheck db update
+rodelacheck db update --url https://github.com/rodela-ai/rprs-catalog/releases/latest/download/rprs-catalog-data.tar.gz
+rodelacheck db info
+rodelacheck db verify
+```
+
+`db update` downloads the archive, verifies `MANIFEST.yaml` and every file checksum, then replaces the cache atomically. Scans never download data. If the cache is absent or invalid, the embedded snapshot is used, so the tool works without network or after an interrupted update. Set `RODELACHECK_CACHE` to choose a different cache directory.
+
+To use a pinned local copy without the cache:
 
 ```bash
 rodelacheck scan . --data /path/to/data
 ```
 
-The directory must contain `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
-
-```bash
-rodelacheck db info
-rodelacheck db verify
-```
+The directory must contain `MANIFEST.yaml`, `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
 
 ## Git mode
 
