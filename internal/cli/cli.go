@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -420,11 +419,7 @@ func loadStore(store datastore.Store) (*algorithm.Catalog, *algorithm.PatternSet
 	if err != nil {
 		return nil, nil, err
 	}
-	patternsFS := fs.FS(data.FS)
-	if _, err := fs.Stat(store.FS, "patterns"); err == nil {
-		patternsFS = store.FS
-	}
-	patterns, err := algorithm.LoadPatternsFS(patternsFS, "patterns", catalog)
+	patterns, err := algorithm.LoadPatternsFS(data.FS, "patterns", catalog)
 	if err != nil {
 		return nil, nil, err
 	}

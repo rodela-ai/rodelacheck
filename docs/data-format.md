@@ -11,7 +11,7 @@ catalog/
   algorithms.yaml
 ```
 
-The catalog directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. A `patterns/*.yaml` directory is optional and overrides the embedded detection patterns.
+The catalog directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. Detection patterns are embedded in the tool and are not loaded from the catalog package.
 
 `MANIFEST.yaml` records the catalog version and the SHA256 of every catalog file. `rodelacheck db update` downloads, verifies and atomically installs the catalog; `rodelacheck db verify` checks the active catalog. If the cache is absent or invalid, the scan fails with an instruction to update; there is no embedded catalog fallback. Detection patterns are embedded in the tool under MIT.
 

@@ -186,7 +186,7 @@ To use a pinned local catalog without the cache:
 rodelacheck scan . --data /path/to/catalog
 ```
 
-The directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. If a `patterns/*.yaml` directory is present, it overrides the embedded detection patterns. Invalid data fails closed.
+The directory must contain `MANIFEST.yaml`, `VERSION` and `algorithms.yaml`. Detection patterns are embedded in the tool and are not loaded from the catalog package.
 
 ## Git mode
 
