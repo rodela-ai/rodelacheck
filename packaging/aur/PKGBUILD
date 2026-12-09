@@ -1,5 +1,6 @@
 # Maintainer: RODELA.AI <dev@rodela.ai>
-# Template: packaging/aur/update.sh fills pkgver and sha256sums after a release.
+# Template: packaging/aur/update.sh fills __VERSION__ and the SHA256 placeholders.
+# The committed file is a 0.1.0 sample; the release workflow uses the GoReleaser-generated PKGBUILD and .SRCINFO.
 pkgname=rodelacheck-bin
 pkgver=0.1.0
 pkgrel=1

@@ -1,16 +1,19 @@
 name: brew
 
 on:
-  workflow_dispatch:
-  release:
+  workflow_run:
+    workflows:
+      - release
     types:
-      - published
+      - completed
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -21,14 +24,27 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - name: Check tap
+        id: tap
+        run: |
+          if git ls-remote https://github.com/rodela-ai/homebrew-rodelacheck.git HEAD >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "tap is not published yet; skipping Homebrew install test"
+          fi
       - name: Tap
+        if: steps.tap.outputs.exists == 'true'
         run: brew tap rodela-ai/rodelacheck https://github.com/rodela-ai/homebrew-rodelacheck
       - name: Trust
+        if: steps.tap.outputs.exists == 'true'
         run: brew trust --formula rodela-ai/rodelacheck/rodelacheck
       - name: Install
+        if: steps.tap.outputs.exists == 'true'
         run: brew install rodela-ai/rodelacheck/rodelacheck
       - name: Test
+        if: steps.tap.outputs.exists == 'true'
         run: brew test rodela-ai/rodelacheck/rodelacheck
       - name: Version
+        if: steps.tap.outputs.exists == 'true'
         run: rodelacheck version

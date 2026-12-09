@@ -28,6 +28,7 @@ type Result struct {
 	FilesScanned int
 	FilesSkipped int
 	Errors       []string
+	Warnings     []string
 }
 
 type scheduled struct {
@@ -46,6 +47,7 @@ type workerResult struct {
 	scanned  int
 	skipped  int
 	errors   []string
+	warnings []string
 }
 
 const defaultMaxFileSize = 4 << 20
@@ -129,10 +131,12 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		result.FilesScanned += worker.scanned
 		result.FilesSkipped += worker.skipped
 		result.Errors = append(result.Errors, worker.errors...)
+		result.Warnings = append(result.Warnings, worker.warnings...)
 	}
 	result.FilesSkipped += int(atomic.LoadInt64(&skipped))
 	check.SortFindings(result.Findings)
 	sort.Strings(result.Errors)
+	sort.Strings(result.Warnings)
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
@@ -169,7 +173,7 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 	}
 	if item.ref.Size > opts.MaxFileSize {
 		out.skipped++
-		out.errors = append(out.errors, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
+		out.warnings = append(out.warnings, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
 		return out
 	}
 	data, err := opts.Source.Read(ctx, item.ref.Path)
@@ -179,7 +183,7 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 	}
 	if int64(len(data)) > opts.MaxFileSize {
 		out.skipped++
-		out.errors = append(out.errors, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
+		out.warnings = append(out.warnings, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
 		return out
 	}
 	out.scanned++

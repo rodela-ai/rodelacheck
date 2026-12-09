@@ -25,4 +25,9 @@ sed \
   -e "s/REPLACE_WITH_SHA256_AARCH64/${sha_arm64}/" \
   "$template" > "$pkgbuild"
 
+if command -v makepkg >/dev/null 2>&1; then
+  (cd "$(dirname "$pkgbuild")" && makepkg --printsrcinfo > .SRCINFO)
+  echo "generated .SRCINFO"
+fi
+
 echo "updated $pkgbuild for rodelacheck ${version}"

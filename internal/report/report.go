@@ -21,6 +21,7 @@ type Report struct {
 	Findings      []check.Finding  `json:"findings"`
 	Summary       Summary          `json:"summary"`
 	Errors        []string         `json:"errors,omitempty"`
+	Warnings      []string         `json:"warnings,omitempty"`
 	Rules         []check.Metadata `json:"-"`
 }
 
@@ -52,6 +53,10 @@ func New(result engine.Result, profile, root, toolVersion string) Report {
 	if errors == nil {
 		errors = []string{}
 	}
+	warnings := result.Warnings
+	if warnings == nil {
+		warnings = []string{}
+	}
 	return Report{
 		SchemaVersion: SchemaVersion,
 		Tool:          "rodelacheck",
@@ -61,6 +66,7 @@ func New(result engine.Result, profile, root, toolVersion string) Report {
 		Findings:      findings,
 		Summary:       summary,
 		Errors:        errors,
+		Warnings:      warnings,
 	}
 }
 
@@ -110,6 +116,11 @@ func WriteText(w io.Writer, report Report) error {
 	}
 	for _, message := range report.Errors {
 		if _, err := fmt.Fprintf(w, "error: %s\n", message); err != nil {
+			return err
+		}
+	}
+	for _, message := range report.Warnings {
+		if _, err := fmt.Fprintf(w, "warning: %s\n", message); err != nil {
 			return err
 		}
 	}

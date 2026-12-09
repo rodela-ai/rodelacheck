@@ -159,6 +159,13 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
+	format := strings.ToLower(*formatFlag)
+	switch format {
+	case "text", "json", "sarif":
+	default:
+		fmt.Fprintf(stderr, "error: unknown format %q (want text, json or sarif)\n", *formatFlag)
+		return 2
+	}
 
 	configPath := *configFlag
 	if configPath == "" {
@@ -185,6 +192,11 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	if flagWasSet(fs, "fail-on") {
 		failOn = *failOnFlag
+	}
+	threshold, err := parseFailOn(failOn)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
 	}
 	include := cfg.Checks
 	if flagWasSet(fs, "checks") {
@@ -288,27 +300,19 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		defer file.Close()
 		output = file
 	}
-	switch strings.ToLower(*formatFlag) {
+	switch format {
 	case "text":
 		err = report.WriteText(output, rep)
 	case "json":
 		err = report.WriteJSON(output, rep)
 	case "sarif":
 		err = report.WriteSARIF(output, rep)
-	default:
-		fmt.Fprintf(stderr, "error: unknown format %q (want text, json or sarif)\n", *formatFlag)
-		return 2
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: write report: %v\n", err)
 		return 2
 	}
 	if len(result.Errors) > 0 {
-		return 2
-	}
-	threshold, err := parseFailOn(failOn)
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
 	if threshold == nil {
@@ -333,11 +337,11 @@ func buildSource(root, rev, diff string, all bool) (source.Source, error) {
 		if !source.GitAvailable() {
 			return nil, fmt.Errorf("git is not available for --diff")
 		}
-		base, head, err := parseDiff(diff)
+		base, head, triple, err := parseDiff(diff)
 		if err != nil {
 			return nil, err
 		}
-		return source.NewGitDiff(root, base, head)
+		return source.NewGitDiff(root, base, head, triple)
 	}
 	if source.IsGitRepo(root) {
 		return source.NewGitWorktree(root, all)
@@ -345,14 +349,14 @@ func buildSource(root, rev, diff string, all bool) (source.Source, error) {
 	return source.NewDir(root)
 }
 
-func parseDiff(value string) (string, string, error) {
+func parseDiff(value string) (string, string, bool, error) {
 	for _, separator := range []string{"...", ".."} {
 		parts := strings.SplitN(value, separator, 2)
 		if len(parts) == 2 && parts[0] != "" && parts[1] != "" {
-			return parts[0], parts[1], nil
+			return parts[0], parts[1], separator == "...", nil
 		}
 	}
-	return "", "", fmt.Errorf("invalid --diff %q (want base...head)", value)
+	return "", "", false, fmt.Errorf("invalid --diff %q (want base...head)", value)
 }
 
 func parseFailOn(value string) (*check.Severity, error) {
@@ -403,6 +407,7 @@ func normalizeScanArgs(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
+			flags = append(flags, "--")
 			positional = append(positional, args[i+1:]...)
 			break
 		}

@@ -57,19 +57,20 @@ Descarga `rodelacheck_0.1.0_windows_amd64.zip` desde GitHub Releases, verifica e
 
 ### Verificar la release
 
-Cada release publica `rodelacheck_<version>_checksums.txt`, una firma Sigstore y una atestación SLSA. Para verificar:
+Cada release publica `rodelacheck_<version>_checksums.txt`, un bundle Sigstore y una atestación SLSA. Para verificar:
 
 ```bash
 cosign verify-blob \
-  --certificate rodelacheck_0.1.0_checksums.txt.pem \
-  --signature rodelacheck_0.1.0_checksums.txt.sig \
+  --bundle rodelacheck_0.1.0_checksums.txt.sigstore.json \
+  --certificate-identity-regexp 'https://github.com/rodela-ai/rodelacheck/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   rodelacheck_0.1.0_checksums.txt
 
 gh attestation verify rodelacheck_0.1.0_linux_amd64.tar.gz \
   --repo rodela-ai/rodelacheck
 ```
 
-La firma de los paquetes `.deb`, APT y AUR sigue siendo clásica. No se afirma que esas firmas sean post-cuánticas.
+El bundle Sigstore cubre el archivo de checksums. La atestación SLSA cubre los archivos tar.gz; los `.deb`, el zip de Windows y los checksums se verifican con SHA256. La firma de los paquetes `.deb`, APT y AUR sigue siendo clásica. No se afirma que esas firmas sean post-cuánticas.
 
 ## Uso
 
@@ -106,15 +107,17 @@ El backend usa el binario `git` con `ls-files`, `ls-tree` y `cat-file --batch`, 
 | `ai-resilience` | Defensa en profundidad frente a criptoanálisis asistido por IA | Nivel alto, híbridos, diversidad y agilidad |
 | `auth-2029` | Calendario de Google, Cloudflare y Sigstore | 2029 autenticación |
 
+`nist`, `cnsa2` y `ai-resilience` comparten los 30 chequeos porque las reglas son transversales; cambia la interpretación de política. `auth-2029` excluye los 6 chequeos de dependencias y se queda con los 24 de transporte, SSH, PKI y cadena de suministro Linux.
+
 ## Chequeos
 
 v0.1.0 tiene exactamente 30 chequeos en 5 familias:
 
 1. `transport`: TLS 1.0/1.1, TLS 1.2 sin TLS 1.3, RSA estático, grupos sin `X25519MLKEM768`, OpenSSL y GnuTLS antiguos.
-2. `ssh`: OpenSSH anterior a 10.0, `KexAlgorithms` sin ML-KEM, host keys y CA sin ML-DSA, `WarnWeakCrypto` desactivado, claves de usuario clásicas.
+2. `ssh`: OpenSSH anterior a 10.0, `KexAlgorithms` sin ML-KEM, host keys y CA sin ML-DSA, `WarnWeakCrypto` desactivado, claves SSH clásicas de usuario o de host.
 3. `pki`: RSA menor de 3072 bits, ECDSA, Ed25519, certificados SHA-1 y certificados clásicos que cruzan 2030.
 4. `deps`: Go, OpenSSL, GnuTLS, NSS, Java y Node.js anteriores al mínimo PQC.
-5. `linux-supply`: RPM sin RPMv6 y ML-DSA, APT con firma clásica, PKGBUILD con OpenPGP clásico, módulos del kernel con RSA o ECDSA, `MODULE_SIG_FORCE` desactivado, IMA/EVM con SHA-1, Secure Boot sin ML-DSA y políticas criptográficas sin `:PQ`.
+5. `linux-supply`: RPM sin RPMv6 y ML-DSA, APT con firma clásica, PKGBUILD con OpenPGP clásico, módulos del kernel con RSA o ECDSA, `MODULE_SIG_FORCE` desactivado, IMA/EVM con SHA-1, Secure Boot sin ML-DSA y políticas criptográficas sin `:PQ`. Los chequeos de kernel solo evalúan opciones explícitas; un fragmento de configuración sin la opción no se interpreta como valor por defecto.
 
 El límite de 30 reglas es deliberado. CBOM, DNSSEC, VPN, Sigstore PQC y escaneo de host en vivo quedan para v0.2.
 

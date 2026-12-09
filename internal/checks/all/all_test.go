@@ -46,4 +46,23 @@ func TestRegistryHasThirtyChecks(t *testing.T) {
 			t.Errorf("profile %q has no checks", profile)
 		}
 	}
+	auth, err := r.Profile("auth-2029")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(auth) != 24 {
+		t.Errorf("auth-2029 has %d checks, want 24", len(auth))
+	}
+	for _, c := range auth {
+		if strings.HasPrefix(c.Meta().ID, "deps.") {
+			t.Errorf("auth-2029 must not include dependency check %s", c.Meta().ID)
+		}
+	}
+	all, err := r.Profile("nist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 30 {
+		t.Errorf("nist has %d checks, want 30", len(all))
+	}
 }

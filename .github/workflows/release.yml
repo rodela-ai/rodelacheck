@@ -5,14 +5,13 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
-
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,23 +31,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: "v3.1.6"
       - name: Sign checksums with Sigstore
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           checksums="dist/rodelacheck_${version}_checksums.txt"
-          cosign sign-blob --yes \
-            --output-signature "${checksums}.sig" \
-            --output-certificate "${checksums}.pem" \
-            "${checksums}"
+          bundle="${checksums}.sigstore.json"
+          cosign sign-blob --yes --bundle "${bundle}" "${checksums}"
       - name: Upload Sigstore material
-        run: gh release upload "${GITHUB_REF_NAME}" dist/*.sig dist/*.pem --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/*.sigstore.json --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: "dist/*.tar.gz"
+      - name: Upload AUR metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-metadata
+          path: |
+            dist/aur/rodelacheck-bin.pkgbuild
+            dist/aur/rodelacheck-bin.srcinfo
 
   apt:
     needs: goreleaser
@@ -58,6 +64,7 @@ jobs:
     env:
       APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
       APT_GPG_KEY_ID: ${{ secrets.APT_GPG_KEY_ID }}
+      APT_REQUIRE_SIGNATURE: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Download debs
@@ -69,13 +76,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y apt-utils
       - name: Publish APT repository
-        if: env.APT_GPG_PRIVATE_KEY != ''
+        if: env.APT_GPG_PRIVATE_KEY != '' && env.APT_GPG_KEY_ID != ''
         run: |
           set -euo pipefail
           echo "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
           bash packaging/apt/publish.sh dist public/apt
+          test -s public/apt/rodelacheck-archive-keyring.gpg
       - name: Push APT repository
-        if: env.APT_GPG_PRIVATE_KEY != ''
+        if: env.APT_GPG_PRIVATE_KEY != '' && env.APT_GPG_KEY_ID != ''
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -86,6 +94,8 @@ jobs:
   homebrew:
     needs: goreleaser
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
     steps:
@@ -116,18 +126,17 @@ jobs:
   aur:
     needs: goreleaser
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       AUR_KEY: ${{ secrets.AUR_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Download checksums
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          gh release download "${GITHUB_REF_NAME}" --pattern "*checksums.txt" --dir dist
-          bash packaging/aur/update.sh "$version" "dist/rodelacheck_${version}_checksums.txt"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download AUR metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: aur-metadata
+          path: aur-metadata
       - name: Publish to AUR
         if: env.AUR_KEY != ''
         run: |
@@ -139,10 +148,11 @@ jobs:
           ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
           git clone ssh://aur@aur.archlinux.org/rodelacheck-bin.git aur-repo
-          cp packaging/aur/PKGBUILD aur-repo/PKGBUILD
+          cp aur-metadata/rodelacheck-bin.pkgbuild aur-repo/PKGBUILD
+          cp aur-metadata/rodelacheck-bin.srcinfo aur-repo/.SRCINFO
           cd aur-repo
           git config user.name "RODELA.AI"
           git config user.email "dev@rodela.ai"
-          git add PKGBUILD
+          git add PKGBUILD .SRCINFO
           git commit -m "rodelacheck ${GITHUB_REF_NAME#v}" || true
           git push

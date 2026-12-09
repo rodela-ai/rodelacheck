@@ -40,8 +40,8 @@ func Checks() []check.Check {
 			Remediation: "Documentar que la firma APT es clásica. Planificar Sequoia con backend OpenSSL y ML-DSA cuando Debian y Ubuntu lo soporten de forma verificable.",
 			References:  []string{"https://lists.debian.org/debian-devel/2026/12/msg00041.html", "https://www.rfc-editor.org/rfc/rfc9980.html"},
 		}, []check.Pattern{
-			{Regex: `(?i)\b(?:apt-ftparchive|reprepro|aptly)\b`, Message: "Metadatos APT firmados con la cadena clásica actual."},
-			{Regex: `(?i)\bgpg\s+--(?:detach-sign|clearsign)\b`, Message: "Firma GPG clásica de metadatos APT."},
+			{Regex: `(?m)^\s*(?:apt-ftparchive|reprepro|aptly)\b`, Message: "Metadatos APT firmados con la cadena clásica actual."},
+			{Regex: `(?m)^\s*gpg\s+--(?:detach-sign|clearsign)\b`, Message: "Firma GPG clásica de metadatos APT."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "linux.arch_openpgp_classical",
@@ -61,7 +61,7 @@ func Checks() []check.Check {
 		common.Pattern(check.Metadata{
 			ID:          "linux.kernel_module_sig_rsa",
 			Title:       "Firma de módulos del kernel con RSA/ECDSA",
-			Description: "El kernel está configurado para firmar módulos con RSA o ECDSA. Linux 7.0 añadió ML-DSA para firmas de módulos en X.509 y PKCS#7; la configuración debe migrar a MODULE_SIG_KEY_TYPE_MLDSA_*.",
+			Description: "El kernel está configurado para firmar módulos con RSA o ECDSA. Linux 7.0 añadió ML-DSA para firmas de módulos en X.509 y PKCS#7; la configuración debe migrar a MODULE_SIG_KEY_TYPE_MLDSA_*. Solo detecta valores explícitos; un fragmento sin la opción no se interpreta como RSA.",
 			Severity:    check.SeverityHigh,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "linux-supply",
@@ -76,7 +76,7 @@ func Checks() []check.Check {
 		common.Pattern(check.Metadata{
 			ID:          "linux.kernel_module_sig_not_forced",
 			Title:       "Firma de módulos no obligatoria",
-			Description: "CONFIG_MODULE_SIG_FORCE no está activo. El kernel permite cargar módulos sin firma o con una clave desconocida, lo que debilita la cadena de confianza incluso si las firmas PQC están disponibles.",
+			Description: "CONFIG_MODULE_SIG_FORCE no está activo. El kernel permite cargar módulos sin firma o con una clave desconocida, lo que debilita la cadena de confianza incluso si las firmas PQC están disponibles. Solo detecta valores explícitos; un fragmento sin la opción no se interpreta como desactivado.",
 			Severity:    check.SeverityMedium,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "linux-supply",
@@ -100,7 +100,7 @@ func Checks() []check.Check {
 			Tags:        []string{"kernel", "ima", "evm", "ml-dsa"},
 			Globs:       []string{".config", "*.config", "config-*", "*.fragment", "arch/*/configs/*"},
 			Remediation: "Migrar IMA/EVM a SHA-256 o SHA-512 y planificar firmas ML-DSA con Linux 7.2 o posterior. Revisar la política de appraisal.",
-			References:  []string{"https://phoronix.com/news/Linux-7.2-Integrity"},
+			References:  []string{"https://docs.kernel.org/security/ima.html", "https://docs.kernel.org/admin-guide/module-signing.html"},
 		}, []check.Pattern{
 			{Regex: `(?m)^CONFIG_IMA_DEFAULT_HASH_SHA1=y\s*$`, Message: "IMA usa SHA-1 por defecto."},
 		}),

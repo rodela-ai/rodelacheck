@@ -17,6 +17,11 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ "${APT_REQUIRE_SIGNATURE:-0}" == "1" && -z "${APT_GPG_KEY_ID:-}" ]]; then
+  echo "error: APT_REQUIRE_SIGNATURE=1 but APT_GPG_KEY_ID is not set" >&2
+  exit 1
+fi
+
 shopt -s nullglob
 debs=("$dist"/*.deb)
 if [[ ${#debs[@]} -eq 0 ]]; then
@@ -64,11 +69,13 @@ apt-ftparchive -c "$repo/apt-ftparchive.conf" release "$repo/dists/$suite" > "$r
 rm -f "$repo/apt-ftparchive.conf"
 
 if [[ -n "${APT_GPG_KEY_ID:-}" ]]; then
+  gpg --batch --yes --armor --export "$APT_GPG_KEY_ID" > "$repo/rodelacheck-archive-keyring.gpg"
+  test -s "$repo/rodelacheck-archive-keyring.gpg"
   gpg --batch --yes --armor --detach-sign --local-user "$APT_GPG_KEY_ID" \
     -o "$repo/dists/$suite/Release.gpg" "$repo/dists/$suite/Release"
   gpg --batch --yes --clearsign --local-user "$APT_GPG_KEY_ID" \
     -o "$repo/dists/$suite/InRelease" "$repo/dists/$suite/Release"
-  echo "signed APT metadata with $APT_GPG_KEY_ID"
+  echo "signed APT metadata with $APT_GPG_KEY_ID and exported the public key"
 else
   echo "warning: APT_GPG_KEY_ID is not set; publishing unsigned metadata" >&2
 fi

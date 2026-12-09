@@ -5,7 +5,7 @@ import (
 	"github.com/rodela-ai/rodelacheck/internal/checks/common"
 )
 
-var allProfiles = []string{"nist", "cnsa2", "ai-resilience", "auth-2029"}
+var allProfiles = []string{"nist", "cnsa2", "ai-resilience"}
 
 var manifestGlobs = []string{
 	"go.mod", "go.sum", "Dockerfile", "Dockerfile.*", "*.yml", "*.yaml",
@@ -95,7 +95,9 @@ func Checks() []check.Check {
 			References:  []string{"https://openjdk.org/"},
 		}, []check.Pattern{
 			{Regex: `(?i)\b(?:openjdk|java|jdk)(?:_|[- ])?(?:8|11|17|21)(?:[._-]\d+)?\b`, Message: "Java anterior a 25."},
+			{Regex: `(?i)\b(?:openjdk|java|jdk)(?:_|[- ])?1\.8\b`, Message: "Java 1.8 anterior a 25."},
 			{Regex: `(?i)\b(?:FROM|image:)\s*[^\n]*\b(?:openjdk|java):(?:8|11|17|21)\b`, Message: "Imagen Java anterior a 25."},
+			{Regex: `(?i)\b(?:FROM|image:)\s*[^\n]*\b(?:openjdk|java):1\.8\b`, Message: "Imagen Java 1.8 anterior a 25."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "deps.node_old",
@@ -112,6 +114,7 @@ func Checks() []check.Check {
 		}, []check.Pattern{
 			{Regex: `(?i)\bnode(?:_|[- ])?(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "Node.js anterior a 24."},
 			{Regex: `(?i)\bnode:(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "Imagen Node.js anterior a 24."},
+			{Regex: `(?i)\bnodejs:(?:1[0-9]|2[0-3])(?:\.\d+)?\b`, Message: "Imagen nodejs anterior a 24."},
 		}),
 	}
 }

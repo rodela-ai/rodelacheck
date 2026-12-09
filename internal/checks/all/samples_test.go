@@ -77,6 +77,150 @@ func TestEveryCheckHasPositiveSample(t *testing.T) {
 	}
 }
 
+func TestCertCheckAccumulatesBlocks(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("pki.rsa_small")
+	if !ok {
+		t.Fatal("pki.rsa_small not registered")
+	}
+	content := rsaCert(t, 2048, time.Now().Add(24*time.Hour)) + rsaCert(t, 2048, time.Now().Add(24*time.Hour))
+	findings, err := c.Run(context.Background(), check.Input{Path: "bundle.pem", Content: []byte(content)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 2 {
+		t.Fatalf("got %d findings, want 2", len(findings))
+	}
+}
+
+func TestAPTCheckIgnoresCommandProbes(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("linux.deb_apt_pqc_gap")
+	if !ok {
+		t.Fatal("linux.deb_apt_pqc_gap not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "publish.sh",
+		Content: []byte("if ! command -v apt-ftparchive >/dev/null 2>&1; then\n  echo missing\nfi\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("command probe must not be flagged: %+v", findings)
+	}
+}
+
+func TestVersionPatternAliases(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		id      string
+		path    string
+		content string
+	}{
+		{"deps.java_old", "Dockerfile", "FROM openjdk:1.8\n"},
+		{"deps.node_old", "Dockerfile", "FROM nodejs:20\n"},
+	}
+	for _, tc := range cases {
+		c, ok := registry.Get(tc.id)
+		if !ok {
+			t.Fatalf("%s not registered", tc.id)
+		}
+		findings, err := c.Run(context.Background(), check.Input{Path: tc.path, Content: []byte(tc.content)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(findings) == 0 {
+			t.Errorf("%s: expected a finding for %q", tc.id, tc.content)
+		}
+	}
+}
+
+func TestEveryCheckHasNegativeSample(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clean := map[string]sample{
+		"transport.tls_legacy":               {"nginx.conf", "ssl_protocols TLSv1.2 TLSv1.3;\n"},
+		"transport.static_rsa":               {"nginx.conf", "ssl_ciphers ECDHE-RSA-AES256-GCM-SHA384;\n"},
+		"transport.groups_no_mlkem":          {"nginx.conf", "ssl_ecdh_curve X25519MLKEM768:X25519;\n"},
+		"transport.tls_lib_old":              {"Dockerfile", "RUN openssl version # OpenSSL 3.5.5\n"},
+		"ssh.version_old":                    {"sshd_config", "# OpenSSH_10.6\n"},
+		"ssh.kex_no_mlkem":                   {"sshd_config", "KexAlgorithms mlkem768x25519-sha256\n"},
+		"ssh.hostkey_no_mldsa":               {"sshd_config", "HostKeyAlgorithms ssh-mldsa44-ed25519\n"},
+		"ssh.casig_no_mldsa":                 {"sshd_config", "CASignatureAlgorithms ssh-mldsa44-ed25519\n"},
+		"pki.rsa_small":                      {"key.pem", rsaCert(t, 3072, time.Now().Add(24*time.Hour))},
+		"pki.ecdsa_classical":                {"key.pem", ed25519Cert(t)},
+		"pki.eddsa_classical":                {"key.pem", ecdsaCert(t)},
+		"pki.cert_sha1":                      {"key.pem", rsaCert(t, 3072, time.Now().Add(24*time.Hour))},
+		"deps.openssl_old":                   {"Dockerfile", "RUN apk add openssl=3.5.0\n"},
+		"linux.rpm_classical":                {"release.yml", "rpmsign --addsign --rpmv6 --mldsa foo.rpm\n"},
+		"linux.kernel_module_sig_rsa":        {".config", "CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_65=y\n"},
+		"linux.ima_evm_classical":            {".config", "CONFIG_IMA_DEFAULT_HASH_SHA256=y\n"},
+		"linux.secureboot_classical":         {"sign.sh", "sbsign --key key.pem --cert cert.pem --mldsa\n"},
+		"transport.tls12_only":               {"nginx.conf", "ssl_protocols TLSv1.3;\n"},
+		"ssh.warnweak_disabled":              {"sshd_config", "WarnWeakCrypto yes\n"},
+		"ssh.user_keys_classical":            {"authorized_keys", "ssh-mldsa44-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample user@example\n"},
+		"pki.cert_expiry_2030":               {"key.pem", rsaCert(t, 3072, time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC))},
+		"deps.go_old":                        {"go.mod", "module example.com/demo\n\ngo 1.24\n"},
+		"deps.gnutls_old":                    {"Dockerfile", "RUN apt install gnutls 3.8.0\n"},
+		"deps.nss_old":                       {"Dockerfile", "RUN apt install libnss3=3.100\n"},
+		"deps.java_old":                      {"Dockerfile", "FROM openjdk:25\n"},
+		"deps.node_old":                      {"Dockerfile", "FROM node:24-alpine\n"},
+		"linux.deb_apt_pqc_gap":              {"Makefile", "gpg --verify Release.gpg Release\n"},
+		"linux.arch_openpgp_classical":       {"PKGBUILD", "pkgname=foo\n"},
+		"linux.kernel_module_sig_not_forced": {".config", "CONFIG_MODULE_SIG_FORCE=y\n"},
+		"linux.crypto_policy_no_pq":          {"setup.sh", "update-crypto-policies --set DEFAULT:PQ\n"},
+	}
+	for _, c := range registry.All() {
+		meta := c.Meta()
+		item, ok := clean[meta.ID]
+		if !ok {
+			t.Errorf("no negative sample for check %s", meta.ID)
+			continue
+		}
+		findings, err := c.Run(context.Background(), check.Input{Path: item.path, Content: []byte(item.content)})
+		if err != nil {
+			t.Errorf("%s: %v", meta.ID, err)
+			continue
+		}
+		if len(findings) != 0 {
+			t.Errorf("%s: clean sample produced %d findings: %+v", meta.ID, len(findings), findings)
+		}
+	}
+}
+
+func TestWarnWeakCryptoOnSecondLine(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("ssh.warnweak_disabled")
+	if !ok {
+		t.Fatal("ssh.warnweak_disabled not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "sshd_config",
+		Content: []byte("# comment\nWarnWeakCrypto no\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("got %d findings, want 1", len(findings))
+	}
+}
+
 func TestTLS12IsNotLegacy(t *testing.T) {
 	registry, err := NewRegistry()
 	if err != nil {
@@ -140,6 +284,27 @@ func TestCertExpiry2030IgnoresShortLived(t *testing.T) {
 	}
 }
 
+func TestCertExpiry2030DetectsRSAPSS(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("pki.cert_expiry_2030")
+	if !ok {
+		t.Fatal("pki.cert_expiry_2030 not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "key.pem",
+		Content: []byte(rsaPSScert(t, 3072, time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC))),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) == 0 {
+		t.Fatal("long-lived RSA-PSS certificate must be reported as classical")
+	}
+}
+
 func createCert(t *testing.T, template *x509.Certificate, publicKey any, privateKey any) string {
 	t.Helper()
 	der, err := x509.CreateCertificate(rand.Reader, template, template, publicKey, privateKey)
@@ -198,5 +363,16 @@ func sha1Cert(t *testing.T) string {
 	}
 	template := baseTemplate(time.Now().Add(24 * time.Hour))
 	template.SignatureAlgorithm = x509.SHA1WithRSA
+	return createCert(t, template, &key.PublicKey, key)
+}
+
+func rsaPSScert(t *testing.T, bits int, notAfter time.Time) string {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, bits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := baseTemplate(notAfter)
+	template.SignatureAlgorithm = x509.SHA256WithRSAPSS
 	return createCert(t, template, &key.PublicKey, key)
 }

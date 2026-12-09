@@ -91,15 +91,16 @@ Chocolatey queda para la fase 2.
 
 ```bash
 cosign verify-blob \
-  --certificate rodelacheck_0.1.0_checksums.txt.pem \
-  --signature rodelacheck_0.1.0_checksums.txt.sig \
+  --bundle rodelacheck_0.1.0_checksums.txt.sigstore.json \
+  --certificate-identity-regexp 'https://github.com/rodela-ai/rodelacheck/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   rodelacheck_0.1.0_checksums.txt
 
 gh attestation verify rodelacheck_0.1.0_linux_amd64.tar.gz \
   --repo rodela-ai/rodelacheck
 ```
 
-La firma Sigstore y la atestación SLSA cubren los artefactos de la release. No cubren los paquetes de distribución una vez instalados.
+El bundle Sigstore cubre el archivo de checksums. La atestación SLSA cubre los archivos tar.gz; los `.deb`, el zip de Windows y los checksums se verifican con SHA256. La firma Sigstore y la atestación SLSA no cubren los paquetes de distribución una vez instalados.
 
 ## Requisitos
 

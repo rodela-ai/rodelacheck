@@ -67,7 +67,7 @@ func (c *PatternCheck) Run(ctx context.Context, in Input) ([]Finding, error) {
 		for _, match := range p.re.FindAllIndex(in.Content, -1) {
 			start, end := match[0], match[1]
 			line, _ := LineColumn(in.Content, start)
-			key := fmt.Sprintf("%d|%s", line, p.msg)
+			key := fmt.Sprintf("%d", line)
 			if _, ok := seen[key]; ok {
 				continue
 			}

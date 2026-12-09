@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -152,6 +153,50 @@ func TestConfigIgnore(t *testing.T) {
 	}
 	if len(decoded.Findings) != 0 {
 		t.Fatalf("config ignore did not apply: %+v", decoded.Findings)
+	}
+}
+
+func TestScanOversizedFileIsWarning(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "nginx.conf", strings.Repeat("a", 5<<20))
+	code, stdout, stderr := run(t, "scan", dir, "--format", "json", "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0: %s", code, stderr)
+	}
+	var decoded struct {
+		Warnings []string `json:"warnings"`
+		Summary  struct {
+			FilesSkipped int `json:"files_skipped"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Warnings) == 0 {
+		t.Fatal("expected an oversized-file warning")
+	}
+	if decoded.Summary.FilesSkipped != 1 {
+		t.Fatalf("got %d skipped files, want 1", decoded.Summary.FilesSkipped)
+	}
+}
+
+func TestInvalidFormatDoesNotCreateOutput(t *testing.T) {
+	dir := t.TempDir()
+	output := filepath.Join(dir, "out.txt")
+	code, _, stderr := run(t, "scan", dir, "--format", "bogus", "--output", output)
+	if code != 2 {
+		t.Fatalf("exit %d, want 2: %s", code, stderr)
+	}
+	if _, err := os.Stat(output); err == nil {
+		t.Fatal("invalid format must not create the output file")
+	}
+}
+
+func TestNormalizeScanArgsPreservesTerminator(t *testing.T) {
+	got := normalizeScanArgs([]string{"--", "-weird"})
+	want := []string{"--", "-weird"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }
 

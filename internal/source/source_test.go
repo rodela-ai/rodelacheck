@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -130,7 +131,7 @@ func TestGitRevAndDiff(t *testing.T) {
 	}
 	_ = rev.Close()
 
-	diff, err := NewGitDiff(dir, "HEAD~1", "HEAD")
+	diff, err := NewGitDiff(dir, "HEAD~1", "HEAD", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestGitDoesNotExecuteRepositoryCode(t *testing.T) {
 	_, _ = worktree.List(context.Background())
 	_ = worktree.Close()
 
-	diff, err := NewGitDiff(dir, "HEAD~2", "HEAD~1")
+	diff, err := NewGitDiff(dir, "HEAD~2", "HEAD~1", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,6 +198,127 @@ func TestGitDoesNotExecuteRepositoryCode(t *testing.T) {
 		if _, err := os.Stat(marker); err == nil {
 			t.Fatalf("repository code executed: %s exists", marker)
 		}
+	}
+}
+
+func TestGitWorktreeRejectsSymlink(t *testing.T) {
+	dir := initTestRepo(t)
+	secretDir := t.TempDir()
+	secret := filepath.Join(secretDir, "secret.conf")
+	if err := os.WriteFile(secret, []byte("OUTSIDE_REPO_SECRET\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "leak.conf")
+	if err := os.Symlink(secret, link); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	gitTest(t, dir, "add", "leak.conf")
+	gitTest(t, dir, "commit", "-m", "symlink")
+	src, err := NewGitWorktree(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	refs, err := src.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if containsPath(refs, "leak.conf") {
+		t.Fatalf("symlink was listed: %+v", refs)
+	}
+	if _, err := src.Read(context.Background(), "leak.conf"); err == nil {
+		t.Fatal("reading a symlink must fail")
+	}
+}
+
+func TestGitSubdirScan(t *testing.T) {
+	dir := initTestRepo(t)
+	writeTestFile(t, dir, "top.conf", "top\n")
+	writeTestFile(t, dir, "sub/a.txt", "sub\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "initial")
+	sub := filepath.Join(dir, "sub")
+
+	worktree, err := NewGitWorktree(sub, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, _ := worktree.List(context.Background())
+	if containsPath(refs, "top.conf") || !containsPath(refs, "sub/a.txt") {
+		t.Fatalf("unexpected subdir worktree refs: %+v", refs)
+	}
+	_ = worktree.Close()
+
+	rev, err := NewGitRev(sub, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, _ = rev.List(context.Background())
+	if containsPath(refs, "top.conf") || !containsPath(refs, "sub/a.txt") {
+		t.Fatalf("unexpected subdir rev refs: %+v", refs)
+	}
+	_ = rev.Close()
+}
+
+func TestGitDiffTripleDotUsesMergeBase(t *testing.T) {
+	dir := initTestRepo(t)
+	writeTestFile(t, dir, "shared.conf", "base\n")
+	writeTestFile(t, dir, "main.conf", "base\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "base")
+	gitTest(t, dir, "branch", "feature")
+
+	writeTestFile(t, dir, "shared.conf", "main-change\n")
+	writeTestFile(t, dir, "main.conf", "main-change\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "main")
+
+	gitTest(t, dir, "checkout", "feature")
+	writeTestFile(t, dir, "feature.conf", "feature\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "feature")
+	gitTest(t, dir, "checkout", "main")
+
+	twoDot, err := NewGitDiff(dir, "main", "feature", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	twoRefs, _ := twoDot.List(context.Background())
+	_ = twoDot.Close()
+
+	tripleDot, err := NewGitDiff(dir, "main", "feature", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tripleRefs, _ := tripleDot.List(context.Background())
+	_ = tripleDot.Close()
+
+	if !containsPath(tripleRefs, "feature.conf") {
+		t.Fatalf("triple-dot diff must include feature.conf: %+v", tripleRefs)
+	}
+	if containsPath(tripleRefs, "shared.conf") || containsPath(tripleRefs, "main.conf") {
+		t.Fatalf("triple-dot diff leaked main-only changes: %+v", tripleRefs)
+	}
+	if !containsPath(twoRefs, "shared.conf") {
+		t.Fatalf("two-dot diff should include main-only changes: %+v", twoRefs)
+	}
+}
+
+func TestBatchReaderRejectsNewline(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("newlines in file names are not supported on Windows")
+	}
+	dir := initTestRepo(t)
+	writeTestFile(t, dir, "bad\nname.conf", "x\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "newline")
+	rev, err := NewGitRev(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rev.Close()
+	if _, err := rev.Read(context.Background(), "bad\nname.conf"); err == nil {
+		t.Fatal("expected newline path to be rejected")
 	}
 }
 

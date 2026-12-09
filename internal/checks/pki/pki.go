@@ -35,18 +35,18 @@ type certCheck struct {
 func (c *certCheck) Meta() check.Metadata { return c.meta }
 
 func (c *certCheck) Run(ctx context.Context, in check.Input) ([]check.Finding, error) {
+	var findings []check.Finding
 	for _, block := range parseBlocks(in.Content) {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return findings, err
 		}
 		message, ok := c.evaluate(block)
 		if !ok {
 			continue
 		}
-		f := check.MakeFinding(c.meta, in, block.offset, block.offset+block.length, message, c.meta.Confidence)
-		return []check.Finding{f}, nil
+		findings = append(findings, check.MakeFinding(c.meta, in, block.offset, block.offset+block.length, message, c.meta.Confidence))
 	}
-	return nil, nil
+	return findings, nil
 }
 
 type block struct {
@@ -114,8 +114,11 @@ func isECDSA(b block) bool {
 
 func isClassicalSignature(alg x509.SignatureAlgorithm) bool {
 	switch alg {
-	case x509.SHA1WithRSA, x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA,
+	case x509.MD2WithRSA, x509.MD5WithRSA,
+		x509.SHA1WithRSA, x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA,
+		x509.DSAWithSHA1, x509.DSAWithSHA256,
 		x509.ECDSAWithSHA1, x509.ECDSAWithSHA256, x509.ECDSAWithSHA384, x509.ECDSAWithSHA512,
+		x509.SHA256WithRSAPSS, x509.SHA384WithRSAPSS, x509.SHA512WithRSAPSS,
 		x509.PureEd25519:
 		return true
 	default:

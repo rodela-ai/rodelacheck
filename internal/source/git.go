@@ -35,6 +35,10 @@ func NewGitWorktree(root string, all bool) (*Git, error) {
 	if err != nil {
 		return nil, err
 	}
+	prefix, err := gitPrefix(root)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"ls-files", "-z", "--cached", "--full-name"}
 	if all {
 		args = append(args, "--others", "--exclude-standard")
@@ -48,8 +52,11 @@ func NewGitWorktree(root string, all bool) (*Git, error) {
 		if rel == "" {
 			continue
 		}
-		info, err := os.Stat(filepath.Join(top, filepath.FromSlash(rel)))
-		if err != nil || !info.Mode().IsRegular() {
+		if prefix != "" && !strings.HasPrefix(rel, prefix) {
+			continue
+		}
+		info, err := os.Lstat(filepath.Join(top, filepath.FromSlash(rel)))
+		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 			continue
 		}
 		refs = append(refs, FileRef{Path: rel, Size: info.Size()})
@@ -72,11 +79,15 @@ func NewGitRev(root, rev string) (*Git, error) {
 	if err != nil {
 		return nil, err
 	}
-	refs := parseLsTree(out)
+	prefix, err := gitPrefix(root)
+	if err != nil {
+		return nil, err
+	}
+	refs := filterPrefix(parseLsTree(out), prefix)
 	return &Git{root: top, commit: commitID, refs: refs}, nil
 }
 
-func NewGitDiff(root, base, head string) (*Git, error) {
+func NewGitDiff(root, base, head string, tripleDot bool) (*Git, error) {
 	top, err := gitToplevel(root)
 	if err != nil {
 		return nil, err
@@ -91,6 +102,20 @@ func NewGitDiff(root, base, head string) (*Git, error) {
 	}
 	baseCommit := strings.TrimSpace(string(baseID))
 	headCommit := strings.TrimSpace(string(headID))
+	if tripleDot {
+		mergeBase, err := gitOutput(top, "merge-base", baseCommit, headCommit)
+		if err != nil {
+			return nil, fmt.Errorf("merge-base %s...%s: %w", base, head, err)
+		}
+		baseCommit = strings.TrimSpace(string(mergeBase))
+		if baseCommit == "" {
+			return nil, fmt.Errorf("merge-base %s...%s returned no commit", base, head)
+		}
+	}
+	prefix, err := gitPrefix(root)
+	if err != nil {
+		return nil, err
+	}
 	changed, err := gitOutput(top, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", "--diff-filter=ACMR", baseCommit, headCommit)
 	if err != nil {
 		return nil, err
@@ -106,6 +131,9 @@ func NewGitDiff(root, base, head string) (*Git, error) {
 	var refs []FileRef
 	for _, rel := range splitNul(changed) {
 		if rel == "" {
+			continue
+		}
+		if prefix != "" && !strings.HasPrefix(rel, prefix) {
 			continue
 		}
 		refs = append(refs, FileRef{Path: rel, Size: sizes[rel]})
@@ -126,7 +154,7 @@ func (g *Git) Read(ctx context.Context, path string) ([]byte, error) {
 		return nil, err
 	}
 	if g.worktree {
-		return os.ReadFile(filepath.Join(g.root, filepath.FromSlash(path)))
+		return readRegularFile(g.root, path)
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -184,6 +212,9 @@ func (b *batchReader) Read(path string) ([]byte, error) {
 	if b.closed {
 		return nil, errors.New("git cat-file reader is closed")
 	}
+	if strings.ContainsAny(path, "\n\r") {
+		return nil, fmt.Errorf("path contains a newline and cannot be read safely: %q", path)
+	}
 	if _, err := fmt.Fprintf(b.stdin, "%s:%s\n", b.commit, path); err != nil {
 		return nil, err
 	}
@@ -238,6 +269,43 @@ func gitToplevel(root string) (string, error) {
 		return "", err
 	}
 	return abs, nil
+}
+
+func gitPrefix(root string) (string, error) {
+	out, err := gitOutput(root, "rev-parse", "--show-prefix")
+	if err != nil {
+		return "", fmt.Errorf("resolve git prefix: %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func filterPrefix(refs []FileRef, prefix string) []FileRef {
+	if prefix == "" {
+		return refs
+	}
+	filtered := refs[:0]
+	for _, ref := range refs {
+		if strings.HasPrefix(ref.Path, prefix) {
+			filtered = append(filtered, ref)
+		}
+	}
+	return filtered
+}
+
+func readRegularFile(root, rel string) ([]byte, error) {
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("%s: symlink rejected", rel)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", rel)
+	}
+	// shortcut: queda una ventana TOCTOU entre Lstat y ReadFile; usar O_NOFOLLOW en Unix si el árbol es adversarial.
+	return os.ReadFile(path)
 }
 
 func gitOutput(root string, args ...string) ([]byte, error) {
@@ -301,6 +369,9 @@ func parseLsTree(data []byte) []FileRef {
 		}
 		fields := strings.Fields(parts[0])
 		if len(fields) < 4 || fields[1] != "blob" {
+			continue
+		}
+		if strings.HasPrefix(fields[0], "120000") {
 			continue
 		}
 		size, _ := strconv.ParseInt(fields[3], 10, 64)

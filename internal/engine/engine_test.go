@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,7 +85,36 @@ func TestRunHonorsIgnoreAndSeverityOverride(t *testing.T) {
 	}
 }
 
-type checkSeverity = string
+func TestRunSkipsOversizedFilesAsWarnings(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "big.conf", strings.Repeat("a", 2048))
+	src, err := source.NewDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Run(context.Background(), Options{
+		Source:      src,
+		Checks:      registry.All(),
+		MaxFileSize: 1024,
+		Workers:     1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) != 0 {
+		t.Fatalf("oversized file must be a warning, got errors: %v", result.Errors)
+	}
+	if len(result.Warnings) == 0 {
+		t.Fatal("expected an oversized-file warning")
+	}
+	if result.FilesSkipped != 1 {
+		t.Fatalf("got %d skipped files, want 1", result.FilesSkipped)
+	}
+}
 
 func write(t *testing.T, dir, name, content string) {
 	t.Helper()
