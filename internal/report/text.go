@@ -43,21 +43,21 @@ func WriteTextOptions(w io.Writer, report Report, options TextOptions) error {
 	if _, err := fmt.Fprintln(w, rule); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[TARGET]", 13)), sanitizeText(root)); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[TARGET]", 14)), sanitizeText(root)); err != nil {
 		return err
 	}
 	if report.Profile != "" {
-		if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[PROFILE]", 13)), sanitizeText(report.Profile)); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[PROFILE]", 14)), sanitizeText(report.Profile)); err != nil {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STANDARD]", 13)), standard.Label()); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STANDARD]", 14)), standard.Label()); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[LEVELS]", 13)), standard.LevelsReference); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[LEVEL GUIDE]", 14)), standard.LevelsReference); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STATUS]", 13)), standard.StatusReference); err != nil {
+	if _, err := fmt.Fprintf(w, "  %s %s\n", p.label(padRight("[STATUS GUIDE]", 14)), standard.StatusReference); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, rule); err != nil {
@@ -195,7 +195,7 @@ func textFindings(w io.Writer, p textPalette, report Report) error {
 		if _, err := fmt.Fprintf(w, "| %-7s %s\n", p.label("WHY"), statusExplanation(algorithmInfo.Status)); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "| %s %s\n", p.label(padRight("GUIDE", 7)), standardStatusReference(report)); err != nil {
+		if _, err := fmt.Fprintf(w, "| %s %s\n", p.label(padRight("[GUIDE]", 7)), standardStatusReference(report)); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprintln(w, textRule()); err != nil {

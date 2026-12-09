@@ -19,7 +19,7 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if standard.Name == "" {
 		standard = DefaultStandard()
 	}
-	if _, err := fmt.Fprintf(w, "**Level:** %d (%s)\n\n", report.Level, strings.ToUpper(knownLabel(report.Known))); err != nil {
+	if _, err := fmt.Fprintf(w, "**Level:** [%d (%s)](%s)\n\n", report.Level, strings.ToUpper(knownLabel(report.Known)), standard.LevelsReference); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "**Standard:** [%s](%s)\n\n", standard.Label(), standard.LevelsReference); err != nil {

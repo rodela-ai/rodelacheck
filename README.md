@@ -93,7 +93,7 @@ Every report includes two references to RPRS 0.1:
 - the readiness levels and evidence rules: `https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#7-readiness-levels`
 - the status semantics that explain why an algorithm is or is not post-quantum: `https://github.com/rodela-ai/rprs-catalog/blob/main/standard/RPRS-0.1.md#41-status-semantics-and-why-classical-is-not-post-quantum`
 
-The text report uses square-bracket labels such as `[TARGET]`, `[LEVEL]`, `[STATUS]` and `[GUIDE]`, horizontal rules between sections, and bordered tables. Findings are numbered and grouped by algorithm, with a `WHY` line and a `GUIDE` link for each group.
+The text report uses square-bracket labels such as `[TARGET]`, `[LEVEL GUIDE]`, `[STATUS GUIDE]` and `[GUIDE]`, horizontal rules between sections, and bordered tables. Findings are numbered and grouped by algorithm, with a `WHY` line and a `GUIDE` link for each group.
 
 Each occurrence contains the algorithm, family, status, path, line, evidence, confidence, artifact type, and evidence kind.
 
