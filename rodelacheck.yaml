@@ -1,0 +1,6 @@
+profile: nist
+fail_on: high
+ignore:
+  - internal/checks/**
+  - research/**
+  - "**/*_test.go"
