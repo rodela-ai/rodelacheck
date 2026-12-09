@@ -1,0 +1,110 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.4"
+          cache: true
+      - name: Test
+        run: go test ./...
+      - name: Race test
+        run: go test -race ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build -trimpath -o bin/rodelacheck ./cmd/rodelacheck
+      - name: Version
+        run: ./bin/rodelacheck version
+      - name: Self scan JSON
+        run: ./bin/rodelacheck scan . --format json --fail-on high > /tmp/report.json
+      - name: Validate JSON
+        run: python3 -m json.tool /tmp/report.json > /dev/null
+      - name: Self scan SARIF
+        run: ./bin/rodelacheck scan . --format sarif --fail-on high > /tmp/report.sarif
+      - name: Validate SARIF
+        run: python3 -m json.tool /tmp/report.sarif > /dev/null
+      - name: List checks
+        run: ./bin/rodelacheck checks list
+
+  git-mode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.4"
+          cache: true
+      - name: Build
+        run: go build -trimpath -o "$RUNNER_TEMP/rodelacheck" ./cmd/rodelacheck
+      - name: Exercise --rev and --diff
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/git-mode"
+          mkdir -p "$repo"
+          cd "$repo"
+          git init -b main
+          git config user.name "Rodela Check CI"
+          git config user.email "ci@rodela.ai"
+          printf 'ssl_protocols TLSv1;\n' > nginx.conf
+          git add nginx.conf
+          git commit -m "bad tls"
+          if "$RUNNER_TEMP/rodelacheck" scan . --rev HEAD --format json --fail-on high > rev.json; then
+            echo "expected --rev to fail on TLS 1.0"
+            exit 1
+          fi
+          printf 'ssl_protocols TLSv1.2;\n' > nginx.conf
+          git add nginx.conf
+          git commit -m "tls 1.2"
+          if "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on medium > diff.json; then
+            echo "expected --diff to fail on TLS 1.2 only"
+            exit 1
+          fi
+          printf 'ssl_protocols TLSv1.3;\n' > nginx.conf
+          git add nginx.conf
+          git commit -m "tls 1.3"
+          "$RUNNER_TEMP/rodelacheck" scan . --diff HEAD~1...HEAD --format json --fail-on high > clean.json
+
+  package-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.4"
+          cache: true
+      - name: Build packages
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inspect deb
+        run: dpkg-deb -c dist/*linux_amd64.deb
+      - name: Install deb
+        run: sudo dpkg -i dist/*linux_amd64.deb
+      - name: Run installed binary
+        run: rodelacheck version
+      - name: Scan with installed binary
+        run: rodelacheck scan . --format json --fail-on high > /tmp/deb-report.json
+      - name: Validate installed scan
+        run: python3 -m json.tool /tmp/deb-report.json > /dev/null
+      - name: Uninstall deb
+        run: sudo dpkg -r rodelacheck

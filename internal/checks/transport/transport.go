@@ -28,9 +28,9 @@ func Checks() []check.Check {
 			Remediation: "Exigir TLS 1.3 y, si hace falta compatibilidad, TLS 1.2 con grupos híbridos X25519MLKEM768. Retirar TLS 1.0 y TLS 1.1.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, []check.Pattern{
-			{Regex: `(?i)\b(?:ssl_protocols|SSLProtocol)\b[^\n;]*\b(?:TLSv1(?:\.1)?|SSLv3|SSLv2)\b`, Message: "Configuración TLS permite versiones obsoletas."},
+			{Regex: `(?i)\b(?:ssl_protocols|SSLProtocol)\b[^\n;]*\b(?:TLSv1(?:\.1)?|SSLv3|SSLv2)(?:[\s;,"']|$)`, Message: "Configuración TLS permite versiones obsoletas."},
 			{Regex: `(?i)\b(?:MinVersion|min_version)\s*[:=]\s*["']?(?:tls\.VersionTLS1[01]|VersionTLS1[01]|TLS1(?:\.1)?)["']?`, Message: "Versión mínima de TLS anterior a 1.2."},
-			{Regex: `(?i)\bTLSv1(?:\.1)?\b`, Message: "Referencia a TLS 1.0/1.1 en configuración."},
+			{Regex: `(?i)\bTLSv1(?:\.1)?(?:[\s;,"']|$)`, Message: "Referencia a TLS 1.0/1.1 en configuración."},
 		}),
 		common.Pattern(check.Metadata{
 			ID:          "transport.tls12_only",
@@ -46,7 +46,7 @@ func Checks() []check.Check {
 			References:  []string{"https://github.com/openssl/openssl/blob/openssl-4.0/NEWS.md"},
 		}, []check.Pattern{
 			{Regex: `(?i)\bssl_protocols\s+TLSv1\.2\s*;`, Message: "Nginx fija TLS 1.2 sin TLS 1.3."},
-			{Regex: `(?i)\bSSLProtocol\s+-all\s+\+TLSv1\.2\s*$`, Message: "Apache fija TLS 1.2 sin TLS 1.3."},
+			{Regex: `(?im)\bSSLProtocol\s+-all\s+\+TLSv1\.2\s*$`, Message: "Apache fija TLS 1.2 sin TLS 1.3."},
 			{Regex: `(?i)\b(?:MaxVersion|max_version)\s*[:=]\s*["']?(?:tls\.VersionTLS12|VersionTLS12|TLS1\.2)["']?`, Message: "Versión máxima de TLS fijada a 1.2."},
 		}),
 		common.Pattern(check.Metadata{
@@ -63,7 +63,7 @@ func Checks() []check.Check {
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, []check.Pattern{
 			{Regex: `(?i)\bTLS_RSA_WITH_[A-Z0-9_]+\b`, Message: "Cipher suite TLS con RSA key exchange."},
-			{Regex: `(?i)(?:^|[:\s])(?:AES(?:128|256)-(?:GCM-)?SHA(?:256|384)?|DES-CBC3-SHA|RC4-SHA)(?:[:\s;]|$)`, Message: "Cipher suite clásica con RSA key exchange."},
+			{Regex: `(?im)(?:^|[:\s])(?:AES(?:128|256)-(?:GCM-)?SHA(?:256|384)?|DES-CBC3-SHA|RC4-SHA)(?:[:\s;]|$)`, Message: "Cipher suite clásica con RSA key exchange."},
 		}),
 		common.Line(check.Metadata{
 			ID:          "transport.groups_no_mlkem",

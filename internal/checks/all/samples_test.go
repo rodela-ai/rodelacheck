@@ -77,6 +77,27 @@ func TestEveryCheckHasPositiveSample(t *testing.T) {
 	}
 }
 
+func TestTLS12IsNotLegacy(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := registry.Get("transport.tls_legacy")
+	if !ok {
+		t.Fatal("transport.tls_legacy not registered")
+	}
+	findings, err := c.Run(context.Background(), check.Input{
+		Path:    "nginx.conf",
+		Content: []byte("ssl_protocols TLSv1.2;\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("TLS 1.2 must not be reported as legacy: %+v", findings)
+	}
+}
+
 func createCert(t *testing.T, template *x509.Certificate, publicKey any, privateKey any) string {
 	t.Helper()
 	der, err := x509.CreateCertificate(rand.Reader, template, template, publicKey, privateKey)

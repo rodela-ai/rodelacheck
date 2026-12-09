@@ -1,0 +1,34 @@
+name: brew
+
+on:
+  workflow_dispatch:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-15-intel
+          - macos-15
+    runs-on: ${{ matrix.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tap
+        run: brew tap rodela-ai/rodelacheck https://github.com/rodela-ai/homebrew-rodelacheck
+      - name: Trust
+        run: brew trust --formula rodela-ai/rodelacheck/rodelacheck
+      - name: Install
+        run: brew install rodela-ai/rodelacheck/rodelacheck
+      - name: Test
+        run: brew test rodela-ai/rodelacheck/rodelacheck
+      - name: Version
+        run: rodelacheck version

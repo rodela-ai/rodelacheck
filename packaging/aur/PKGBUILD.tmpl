@@ -1,0 +1,25 @@
+# Maintainer: RODELA.AI <dev@rodela.ai>
+# Template: packaging/aur/update.sh fills __VERSION__ and the SHA256 placeholders.
+pkgname=rodelacheck-bin
+pkgver=__VERSION__
+pkgrel=1
+pkgdesc='Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux'
+arch=('x86_64' 'aarch64')
+url='https://github.com/rodela-ai/rodelacheck'
+license=('MIT')
+depends=('git')
+optdepends=('ca-certificates: para validar cadenas TLS')
+provides=('rodelacheck')
+conflicts=('rodelacheck')
+options=('!strip')
+
+source_x86_64=("${url}/releases/download/v${pkgver}/rodelacheck_${pkgver}_linux_amd64.tar.gz")
+source_aarch64=("${url}/releases/download/v${pkgver}/rodelacheck_${pkgver}_linux_arm64.tar.gz")
+sha256sums_x86_64=('REPLACE_WITH_SHA256_X86_64')
+sha256sums_aarch64=('REPLACE_WITH_SHA256_AARCH64')
+
+package() {
+  install -Dm755 "${srcdir}/rodelacheck" "${pkgdir}/usr/bin/rodelacheck"
+  install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/rodelacheck/LICENSE"
+  install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/rodelacheck/README.md"
+}

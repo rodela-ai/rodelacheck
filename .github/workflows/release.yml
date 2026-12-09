@@ -1,0 +1,148 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.4"
+          cache: true
+      - name: Test
+        run: go test ./...
+      - name: Release
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign checksums with Sigstore
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          checksums="dist/rodelacheck_${version}_checksums.txt"
+          cosign sign-blob --yes \
+            --output-signature "${checksums}.sig" \
+            --output-certificate "${checksums}.pem" \
+            "${checksums}"
+      - name: Upload Sigstore material
+        run: gh release upload "${GITHUB_REF_NAME}" dist/*.sig dist/*.pem --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*.tar.gz"
+
+  apt:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+      APT_GPG_KEY_ID: ${{ secrets.APT_GPG_KEY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download debs
+        run: gh release download "${GITHUB_REF_NAME}" --pattern "*.deb" --dir dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install apt-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils
+      - name: Publish APT repository
+        if: env.APT_GPG_PRIVATE_KEY != ''
+        run: |
+          set -euo pipefail
+          echo "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          bash packaging/apt/publish.sh dist public/apt
+      - name: Push APT repository
+        if: env.APT_GPG_PRIVATE_KEY != ''
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public/apt
+          destination_dir: apt
+          keep_files: true
+
+  homebrew:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    env:
+      TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download checksums
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "${GITHUB_REF_NAME}" --pattern "*checksums.txt" --dir dist
+          bash packaging/homebrew/render.sh "$version" "dist/rodelacheck_${version}_checksums.txt" packaging/homebrew/rodelacheck.rb
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish formula to tap
+        if: env.TAP_GITHUB_TOKEN != ''
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          git clone "https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/rodela-ai/homebrew-rodelacheck.git" tap
+          mkdir -p tap/Formula
+          cp packaging/homebrew/rodelacheck.rb tap/Formula/rodelacheck.rb
+          cd tap
+          git config user.name "RODELA.AI"
+          git config user.email "dev@rodela.ai"
+          git add Formula/rodelacheck.rb
+          git commit -m "rodelacheck ${version}" || true
+          git push
+
+  aur:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    env:
+      AUR_KEY: ${{ secrets.AUR_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download checksums
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "${GITHUB_REF_NAME}" --pattern "*checksums.txt" --dir dist
+          bash packaging/aur/update.sh "$version" "dist/rodelacheck_${version}_checksums.txt"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish to AUR
+        if: env.AUR_KEY != ''
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          # shortcut: known_hosts se acepta por TOFU, fijar la huella oficial cuando se configure la cuenta.
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/rodelacheck-bin.git aur-repo
+          cp packaging/aur/PKGBUILD aur-repo/PKGBUILD
+          cd aur-repo
+          git config user.name "RODELA.AI"
+          git config user.email "dev@rodela.ai"
+          git add PKGBUILD
+          git commit -m "rodelacheck ${GITHUB_REF_NAME#v}" || true
+          git push

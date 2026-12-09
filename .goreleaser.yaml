@@ -1,0 +1,129 @@
+version: 2
+
+project_name: rodelacheck
+
+metadata:
+  mod_timestamp: "{{ .CommitTimestamp }}"
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: rodelacheck
+    main: ./cmd/rodelacheck
+    binary: rodelacheck
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/rodela-ai/rodelacheck/internal/version.Version={{ .Version }}
+      - -X github.com/rodela-ai/rodelacheck/internal/version.Commit={{ .Commit }}
+      - -X github.com/rodela-ai/rodelacheck/internal/version.Date={{ .CommitDate }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: rodelacheck
+    ids:
+      - rodelacheck
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: false
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+      - docs/*.md
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+  algorithm: sha256
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+release:
+  github:
+    owner: rodela-ai
+    name: rodelacheck
+  draft: false
+  prerelease: auto
+  name_template: "{{ .ProjectName }} {{ .Version }}"
+
+nfpms:
+  - id: rodelacheck-deb
+    package_name: rodelacheck
+    file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    ids:
+      - rodelacheck
+    vendor: RODELA.AI
+    homepage: "https://github.com/rodela-ai/rodelacheck"
+    maintainer: "RODELA.AI <dev@rodela.ai>"
+    description: |-
+      Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux.
+      Detecta TLS, SSH, PKI, dependencias y firma de paquetes sin ejecutar el código escaneado.
+    license: MIT
+    formats:
+      - deb
+    bindir: /usr/bin
+    section: utils
+    priority: optional
+    dependencies:
+      - git
+    recommends:
+      - ca-certificates
+    contents:
+      - src: ./LICENSE
+        dst: /usr/share/doc/rodelacheck/copyright
+      - src: ./README.md
+        dst: /usr/share/doc/rodelacheck/README.md
+      - src: ./docs/extension-guide.md
+        dst: /usr/share/doc/rodelacheck/extension-guide.md
+      - src: ./docs/chocolatey-phase2.md
+        dst: /usr/share/doc/rodelacheck/chocolatey-phase2.md
+
+aurs:
+  - name: rodelacheck-bin
+    homepage: "https://github.com/rodela-ai/rodelacheck"
+    description: "Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux."
+    maintainers:
+      - "RODELA.AI <dev@rodela.ai>"
+    license: MIT
+    skip_upload: true
+    depends:
+      - git
+    optdepends:
+      - "ca-certificates: para validar cadenas TLS"
+    package: |-
+      install -Dm755 "./rodelacheck" "${pkgdir}/usr/bin/rodelacheck"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/rodelacheck/LICENSE"
+
+# El tap de Homebrew se genera con packaging/homebrew/render.sh a partir de
+# checksums.txt. GoReleaser dejó de generar fórmulas en v2.10, así que no se
+# usa su integración de brew.
