@@ -209,6 +209,14 @@ func TestGitDoesNotExecuteRepositoryCode(t *testing.T) {
 	}
 	gitTest(t, dir, "config", "diff.evil.command", extScript)
 
+	gpgMarker := filepath.Join(dir, "gpg-ran")
+	gpgScript := filepath.Join(dir, "gpg.sh")
+	if err := os.WriteFile(gpgScript, []byte("#!/bin/sh\ntouch "+gpgMarker+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, dir, "config", "gpg.program", gpgScript)
+	gitTest(t, dir, "config", "log.showSignature", "true")
+
 	worktree, err := NewGitWorktree(dir, true)
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +231,7 @@ func TestGitDoesNotExecuteRepositoryCode(t *testing.T) {
 	_, _ = diff.List(context.Background())
 	_ = diff.Close()
 
-	for _, marker := range []string{hookMarker, fsMarker, extMarker} {
+	for _, marker := range []string{hookMarker, fsMarker, extMarker, gpgMarker} {
 		if _, err := os.Stat(marker); err == nil {
 			t.Fatalf("repository code executed: %s exists", marker)
 		}
@@ -258,6 +266,31 @@ func TestGitWorktreeRejectsSymlink(t *testing.T) {
 	if _, err := src.Read(context.Background(), "leak.conf"); err == nil {
 		t.Fatal("reading a symlink must fail")
 	}
+}
+
+func TestGitDiffIgnoresSymlinks(t *testing.T) {
+	dir := initTestRepo(t)
+	writeTestFile(t, dir, "base.go", "package base\n")
+	gitTest(t, dir, "add", ".")
+	gitTest(t, dir, "commit", "-m", "base")
+	if err := os.Symlink("crypto/rsa", filepath.Join(dir, "link.go")); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	gitTest(t, dir, "add", "link.go")
+	gitTest(t, dir, "commit", "-m", "symlink")
+
+	diff, err := NewGitDiff(dir, "HEAD~1", "HEAD", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, err := diff.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if containsPath(refs, "link.go") {
+		t.Fatalf("symlink was listed in diff: %+v", refs)
+	}
+	_ = diff.Close()
 }
 
 func TestGitSubdirScan(t *testing.T) {

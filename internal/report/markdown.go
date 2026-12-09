@@ -37,6 +37,11 @@ func WriteMarkdown(w io.Writer, report Report) error {
 	if _, err := fmt.Fprintf(w, "- Tool: `%s` %s\n", report.Tool, report.Version); err != nil {
 		return err
 	}
+	if report.Root != "" {
+		if _, err := fmt.Fprintf(w, "- Target: `%s`\n", markdownCell(report.Root)); err != nil {
+			return err
+		}
+	}
 	if report.Commit != "" {
 		if _, err := fmt.Fprintf(w, "- Commit: `%s` %s\n", sanitizeText(shortCommit(report.Commit)), markdownInline(report.CommitSubject)); err != nil {
 			return err
@@ -234,6 +239,7 @@ func occurrenceLocation(occurrence algorithm.Occurrence) string {
 
 func markdownInline(value string) string {
 	value = sanitizeText(value)
+	value = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(value)
 	value = strings.ReplaceAll(value, "`", "'")
 	value = strings.ReplaceAll(value, "[", "\\[")
 	value = strings.ReplaceAll(value, "]", "\\]")

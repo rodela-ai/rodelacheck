@@ -60,6 +60,15 @@ Usage:
   rodelacheck db update [--url URL] [--sha256 HEX]
   rodelacheck version
 
+Output formats:
+  text, json, sarif, markdown (md), pdf, cbom
+
+Examples:
+  rodelacheck scan . --format text --color always
+  rodelacheck scan . --format json --output report.json
+  rodelacheck scan . --format markdown --output report.md
+  rodelacheck scan . --format pdf --output report.pdf
+
 Run "rodelacheck scan --help" for scan options.
 `)
 }

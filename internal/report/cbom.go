@@ -89,8 +89,9 @@ type cbomEvidence struct {
 }
 
 type cbomOccurrence struct {
-	Location string `json:"location"`
-	Line     int    `json:"line,omitempty"`
+	Location          string `json:"location"`
+	Line              int    `json:"line,omitempty"`
+	AdditionalContext string `json:"additionalContext,omitempty"`
 }
 
 func WriteCBOM(w io.Writer, report Report) error {
@@ -121,8 +122,9 @@ func WriteCBOM(w io.Writer, report Report) error {
 				continue
 			}
 			occurrences = append(occurrences, cbomOccurrence{
-				Location: occurrenceLocation(occurrence),
-				Line:     occurrence.Line,
+				Location:          occurrenceLocation(occurrence),
+				Line:              occurrence.Line,
+				AdditionalContext: occurrenceCommitContext(occurrence),
 			})
 		}
 		if len(occurrences) > 0 {
@@ -158,6 +160,13 @@ func WriteCBOM(w io.Writer, report Report) error {
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(document)
+}
+
+func occurrenceCommitContext(occurrence algorithm.Occurrence) string {
+	if occurrence.Commit == "" {
+		return ""
+	}
+	return "commit " + shortCommit(occurrence.Commit)
 }
 
 func cbomPrimitiveFor(id string, family algorithm.Family) string {

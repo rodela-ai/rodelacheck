@@ -138,7 +138,13 @@ func NewGitDiff(root, base, head string, tripleDot bool) (*Git, error) {
 		if prefix != "" && !strings.HasPrefix(rel, prefix) {
 			continue
 		}
-		refs = append(refs, FileRef{Path: rel, Size: sizes[rel]})
+		// Only regular blobs from the head tree are readable. Symlinks and
+		// gitlinks appear in git diff but must not be scanned.
+		size, ok := sizes[rel]
+		if !ok {
+			continue
+		}
+		refs = append(refs, FileRef{Path: rel, Size: size})
 	}
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Path < refs[j].Path })
 	return &Git{root: top, commit: headCommit, subject: gitSubject(top, headCommit), refs: refs}, nil
@@ -271,11 +277,17 @@ func gitHead(root string) (string, string) {
 }
 
 func gitSubject(root, commit string) string {
-	out, err := gitOutput(root, "log", "-1", "--format=%s", commit)
+	// Read the commit object directly. git log can run gpg.program from .git/config.
+	out, err := gitOutput(root, "cat-file", "-p", commit)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	parts := strings.SplitN(string(out), "\n\n", 2)
+	if len(parts) != 2 {
+		return ""
+	}
+	subject, _, _ := strings.Cut(parts[1], "\n")
+	return strings.TrimSpace(subject)
 }
 
 func gitToplevel(root string) (string, error) {
