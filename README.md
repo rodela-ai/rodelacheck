@@ -170,7 +170,7 @@ To use a pinned local copy without the cache:
 rodelacheck scan . --data /path/to/data
 ```
 
-The directory must contain `MANIFEST.yaml`, `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
+The directory must contain `MANIFEST.yaml`, `VERSION`, `algorithms.yaml` and `patterns/*.yaml`. The loader validates the catalog and every pattern before scanning. Invalid data fails closed.
 
 ## Git mode
 

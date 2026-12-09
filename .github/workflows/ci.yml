@@ -39,9 +39,13 @@ jobs:
       - name: List algorithms
         run: ./bin/rodelacheck algorithms list
       - name: RPRS conformance
+        env:
+          RPRS_CATALOG_REF: c1c1b8f76056d3cea33eaa816d8bf6019cd47503
         run: |
-          git clone --depth 1 https://github.com/rodela-ai/rprs-catalog.git "$RUNNER_TEMP/rprs-catalog"
-          python3 -m pip install --quiet --user pyyaml
+          git clone https://github.com/rodela-ai/rprs-catalog.git "$RUNNER_TEMP/rprs-catalog"
+          git -C "$RUNNER_TEMP/rprs-catalog" checkout "$RPRS_CATALOG_REF"
+          python3 -m pip install --quiet --user pyyaml jsonschema
+          python3 "$RUNNER_TEMP/rprs-catalog/tests/validate.py"
           python3 "$RUNNER_TEMP/rprs-catalog/conformance/run.py" --rodelacheck ./bin/rodelacheck
 
   git-mode:

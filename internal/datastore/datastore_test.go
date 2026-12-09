@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -126,7 +127,7 @@ func TestUpdateFromLocalArchiveAndOfflineFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.Source != "cache" || store.Version != "0.1.0" {
+	if store.Source != "cache" || store.Version != "0.1.1" {
 		t.Fatalf("unexpected updated store: %+v", store)
 	}
 	active, err := Open("")
@@ -235,5 +236,89 @@ func TestInvalidCacheFallsBackToEmbedded(t *testing.T) {
 	}
 	if fallback.Source != "embedded" {
 		t.Fatalf("invalid cache must fall back: %+v", fallback)
+	}
+}
+
+func TestUpdateTwiceReplacesCache(t *testing.T) {
+	t.Setenv(cacheEnv, filepath.Join(t.TempDir(), "cache"))
+	embedded, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := makeArchive(t, copyFS(t, embedded.FS))
+	if _, err := Update("file://"+archive, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Update("file://"+archive, ""); err != nil {
+		t.Fatalf("second update failed: %v", err)
+	}
+	active, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if active.Source != "cache" {
+		t.Fatalf("unexpected source: %+v", active)
+	}
+}
+
+func TestVerifyRequiresManifestCoverage(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	manifestPath := filepath.Join(dir, "MANIFEST.yaml")
+	content, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(content), "\n")
+	var kept []string
+	for _, line := range lines {
+		if strings.Contains(line, "patterns/code.yaml:") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if err := os.WriteFile(manifestPath, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	broken, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(broken); err == nil {
+		t.Fatal("manifest without coverage must fail")
+	}
+}
+
+func TestVerifyVersionMismatch(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := copyFS(t, store.FS)
+	if err := os.WriteFile(filepath.Join(dir, "VERSION"), []byte("9.9.9\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	broken, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(broken); err == nil {
+		t.Fatal("version mismatch must fail")
+	}
+}
+
+func TestSafeNameRejectsWindowsNames(t *testing.T) {
+	for _, name := range []string{"../evil", "C:/evil", "C:\\evil", "NUL", "CON.txt", "dir/COM1", "trailing."} {
+		if safeName(name) {
+			t.Fatalf("expected unsafe: %q", name)
+		}
+	}
+	for _, name := range []string{"algorithms.yaml", "patterns/code.yaml", "VERSION"} {
+		if !safeName(name) {
+			t.Fatalf("expected safe: %q", name)
+		}
 	}
 }

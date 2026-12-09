@@ -1,5 +1,6 @@
-version: "0.1.0"
+version: "0.1.1"
 catalog_version: 1
 files:
+  VERSION: "80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c"
   algorithms.yaml: "17d43612c40ad8d289dc6212db9c43a4aefb0bf7375cbd343811a8ff0140ceaa"
   patterns/code.yaml: "60c093ee7e66af10bf05090760e96b392ca6d09256be3965ee8466b95e37b6d9"

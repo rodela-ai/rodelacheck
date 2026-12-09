@@ -111,6 +111,11 @@ func readManifest(fsys fs.FS) (Manifest, error) {
 	if len(manifest.Files) == 0 {
 		return Manifest{}, fmt.Errorf("data manifest: no files")
 	}
+	for _, required := range []string{"VERSION", "algorithms.yaml"} {
+		if _, ok := manifest.Files[required]; !ok {
+			return Manifest{}, fmt.Errorf("data manifest: missing %s", required)
+		}
+	}
 	return manifest, nil
 }
 
@@ -123,7 +128,7 @@ func Verify(store Store) (Manifest, error) {
 		if !safeName(name) {
 			return Manifest{}, fmt.Errorf("data manifest: unsafe path %q", name)
 		}
-		content, err := fs.ReadFile(store.FS, name)
+		content, err := readLimited(store.FS, name)
 		if err != nil {
 			return Manifest{}, fmt.Errorf("data manifest: %s: %w", name, err)
 		}
@@ -132,9 +137,32 @@ func Verify(store Store) (Manifest, error) {
 			return Manifest{}, fmt.Errorf("data manifest: checksum mismatch for %s", name)
 		}
 	}
+	version, err := fs.ReadFile(store.FS, "VERSION")
+	if err != nil {
+		return Manifest{}, fmt.Errorf("data manifest: VERSION: %w", err)
+	}
+	if strings.TrimSpace(string(version)) != manifest.Version {
+		return Manifest{}, fmt.Errorf("data manifest: VERSION does not match manifest version")
+	}
+	patterns, err := fs.ReadDir(store.FS, "patterns")
+	if err != nil {
+		return Manifest{}, err
+	}
+	for _, entry := range patterns {
+		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".yaml") {
+			continue
+		}
+		name := "patterns/" + entry.Name()
+		if _, ok := manifest.Files[name]; !ok {
+			return Manifest{}, fmt.Errorf("data manifest: missing checksum for %s", name)
+		}
+	}
 	catalog, err := algorithm.LoadCatalogFS(store.FS, "algorithms.yaml")
 	if err != nil {
 		return Manifest{}, err
+	}
+	if manifest.CatalogVersion != 0 && catalog.Version != manifest.CatalogVersion {
+		return Manifest{}, fmt.Errorf("data manifest: catalog version does not match")
 	}
 	if _, err := algorithm.LoadPatternsFS(store.FS, "patterns", catalog); err != nil {
 		return Manifest{}, err
@@ -199,11 +227,11 @@ func Update(url, expectedSHA256 string) (Store, error) {
 func fetch(url string) ([]byte, error) {
 	url = strings.TrimSpace(url)
 	if strings.HasPrefix(url, "file://") {
-		return os.ReadFile(strings.TrimPrefix(url, "file://"))
+		return readLocalFile(strings.TrimPrefix(url, "file://"))
 	}
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 		if info, err := os.Stat(url); err == nil && !info.IsDir() {
-			return os.ReadFile(url)
+			return readLocalFile(url)
 		}
 		return nil, fmt.Errorf("unsupported data URL %q", url)
 	}
@@ -316,7 +344,7 @@ func replaceDir(source, target string) error {
 	if err := os.RemoveAll(old); err != nil {
 		return err
 	}
-	if exists(target) {
+	if anyExists(target) {
 		if err := os.Rename(target, old); err != nil {
 			return err
 		}
@@ -329,16 +357,57 @@ func replaceDir(source, target string) error {
 }
 
 func safeName(name string) bool {
-	if name == "" || path.IsAbs(name) || strings.Contains(name, "\\") {
+	if name == "" || path.IsAbs(name) || strings.Contains(name, "\\") || strings.Contains(name, ":") {
 		return false
 	}
 	clean := path.Clean(name)
-	return clean != ".." && !strings.HasPrefix(clean, "../")
+	if clean == ".." || strings.HasPrefix(clean, "../") {
+		return false
+	}
+	for _, segment := range strings.Split(clean, "/") {
+		if segment == "" || strings.HasSuffix(segment, ".") || strings.HasSuffix(segment, " ") {
+			return false
+		}
+		base := strings.ToUpper(strings.TrimSuffix(segment, "."))
+		base = strings.SplitN(base, ".", 2)[0]
+		switch base {
+		case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9":
+			return false
+		}
+	}
+	return true
+}
+
+func anyExists(name string) bool {
+	_, err := os.Stat(name)
+	return err == nil
 }
 
 func exists(name string) bool {
 	info, err := os.Stat(name)
 	return err == nil && !info.IsDir()
+}
+
+func readLimited(fsys fs.FS, name string) ([]byte, error) {
+	info, err := fs.Stat(fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > maxFileSize {
+		return nil, fmt.Errorf("file exceeds %d bytes", maxFileSize)
+	}
+	return fs.ReadFile(fsys, name)
+}
+
+func readLocalFile(name string) ([]byte, error) {
+	info, err := os.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > maxDownload {
+		return nil, fmt.Errorf("data archive exceeds %d bytes", maxDownload)
+	}
+	return os.ReadFile(name)
 }
 
 // CacheStatus reports whether a usable cache exists without modifying it.
