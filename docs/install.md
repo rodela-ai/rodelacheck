@@ -100,7 +100,7 @@ gh attestation verify rodelacheck_0.1.0_linux_amd64.tar.gz \
   --repo rodela-ai/rodelacheck
 ```
 
-The Sigstore bundle covers the checksum file. The SLSA attestation covers the tar.gz archives; `.deb`, the Windows zip and the checksums are verified with SHA256. Sigstore and SLSA do not cover distribution packages after installation.
+The Sigstore bundle covers the checksum file. The SLSA attestation covers the tar.gz archives; `.deb`, the Windows zip and the checksums are verified with SHA256. `gh attestation verify` requires a recent GitHub CLI with the `attestation` command; upgrade `gh` if the subcommand is missing. Sigstore and SLSA do not cover distribution packages after installation.
 
 ## Requirements
 
