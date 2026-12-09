@@ -358,6 +358,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		}
 		result.Occurrences, hidden = baseline.Filter(result.Occurrences, b)
 	}
+	result.Verdict = algorithm.Evaluate(result.Occurrences)
 
 	rep := report.New(result, profile, root, version.Version)
 	rep.Baselined = hidden

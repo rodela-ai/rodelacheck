@@ -61,8 +61,10 @@ func Open(explicit string) (Store, error) {
 	}
 	if dir, err := CacheDir(); err == nil {
 		if store, err := openDir(dir, "cache"); err == nil {
-			if _, err := Verify(store); err == nil {
+			if _, verifyErr := Verify(store); verifyErr == nil {
 				return store, nil
+			} else {
+				return Store{}, fmt.Errorf("catalog cache invalid: %w", verifyErr)
 			}
 		}
 	}

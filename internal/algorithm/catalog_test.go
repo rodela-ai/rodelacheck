@@ -12,8 +12,8 @@ func TestCatalogLoadsTestdata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog.All()) < 30 {
-		t.Fatalf("catalog has %d algorithms, want at least 30", len(catalog.All()))
+	if len(catalog.All()) < 15 {
+		t.Fatalf("catalog has %d algorithms, want at least 15", len(catalog.All()))
 	}
 	rsa, ok := catalog.Lookup("RSA")
 	if !ok || rsa.ID != "rsa" || rsa.Status != StatusQuantumBroken {

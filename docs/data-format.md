@@ -85,4 +85,4 @@ A catalog and pattern set are valid when:
 4. every new pattern has a positive and negative fixture;
 5. the RPRS conformance suite passes for the core cases.
 
-RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository. Detection patterns and conformance fixtures are maintained privately.
+RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository. Detection patterns are part of the MIT tool. Conformance fixtures are maintained privately.

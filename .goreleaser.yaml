@@ -130,6 +130,7 @@ aurs:
     package: |-
       install -Dm755 "./rodelacheck" "${pkgdir}/usr/bin/rodelacheck"
       install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/rodelacheck/LICENSE"
+      install -Dm644 "./THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/rodelacheck/THIRD_PARTY_NOTICES.md"
 
 # The Homebrew tap is generated with packaging/homebrew/render.sh from
 # checksums.txt. GoReleaser stopped generating formulas in v2.10, so its brew

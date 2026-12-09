@@ -62,7 +62,7 @@ paru -S rodelacheck-bin
 rodelacheck version
 ```
 
-The PKGBUILD template is in `packaging/aur/PKGBUILD.tmpl`; the release workflow renders it with the published checksums and publishes `rodelacheck-bin` on AUR.
+The release workflow generates the AUR metadata from the published checksums and publishes `rodelacheck-bin` on AUR. The template in `packaging/aur/PKGBUILD.tmpl` is kept for local builds.
 
 ## Homebrew
 

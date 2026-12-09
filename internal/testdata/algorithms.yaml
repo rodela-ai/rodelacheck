@@ -5,534 +5,89 @@ algorithms:
     name: RSA
     family: signature
     status: quantum-broken
-    aliases:
-      - RSA
-      - rsaEncryption
-      - RS256
-      - RS384
-      - RS512
-      - ssh-rsa
-      - rsa-pss
-    standards:
-      - PKCS#1
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-    notes: "Quantum-vulnerable under Shor. Migrate signatures to ML-DSA or SLH-DSA."
-
+    aliases: [RSA, RS256, ssh-rsa]
+    references: [https://example.invalid/rsa]
   - id: ecdsa
     name: ECDSA
     family: signature
     status: quantum-broken
-    aliases:
-      - ECDSA
-      - ES256
-      - ES384
-      - ES512
-      - ecdsa-sha2-nistp256
-      - ecdsa-sha2-nistp384
-      - ecdsa-sha2-nistp521
-    standards:
-      - FIPS 186-5
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-    notes: "Quantum-vulnerable under Shor. The curve does not change the quantum status."
-
+    aliases: [ECDSA, ES256]
+    references: [https://example.invalid/ecdsa]
   - id: eddsa
     name: EdDSA
     family: signature
     status: quantum-broken
-    aliases:
-      - EdDSA
-      - Ed25519
-      - Ed448
-      - ssh-ed25519
-    standards:
-      - RFC 8032
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-    notes: "Classically strong, but quantum-vulnerable under Shor."
-
-  - id: dsa
-    name: DSA
-    family: signature
-    status: quantum-broken
-    aliases:
-      - DSA
-      - ssh-dss
-    standards:
-      - FIPS 186-4
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-
-  - id: dh
-    name: Diffie-Hellman
-    family: key-exchange
-    status: quantum-broken
-    aliases:
-      - Diffie-Hellman
-      - diffie-hellman
-      - DH
-    standards:
-      - RFC 3526
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-
-  - id: ecdh
-    name: ECDH
-    family: key-exchange
-    status: quantum-broken
-    aliases:
-      - ECDH
-      - ecdh-sha2-nistp256
-    standards:
-      - FIPS 186-5
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-    migration:
-      deprecated_after: "2030"
-      disallowed_after: "2035"
-
-  - id: x25519
-    name: X25519
-    family: key-exchange
-    status: classical
-    aliases:
-      - X25519
-    standards:
-      - RFC 7748
-    references:
-      - https://www.rfc-editor.org/rfc/rfc7748
-    notes: "Classical ECDH. Use X25519MLKEM768 for hybrid PQC key establishment."
-
-  - id: x448
-    name: X448
-    family: key-exchange
-    status: classical
-    aliases:
-      - X448
-    standards:
-      - RFC 7748
-    references:
-      - https://www.rfc-editor.org/rfc/rfc7748
-
-  - id: secp256r1
-    name: P-256
-    family: key-exchange
-    status: classical
-    aliases:
-      - secp256r1
-      - prime256v1
-      - P-256
-    standards:
-      - FIPS 186-5
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-
-  - id: secp384r1
-    name: P-384
-    family: key-exchange
-    status: classical
-    aliases:
-      - secp384r1
-      - P-384
-    standards:
-      - FIPS 186-5
-    references:
-      - https://csrc.nist.gov/pubs/ir/8547/final
-
+    aliases: [EdDSA, Ed25519, ssh-ed25519]
+    references: [https://example.invalid/eddsa]
   - id: ml-kem
     name: ML-KEM
     family: kem
     status: pqc
-    aliases:
-      - ML-KEM
-      - MLKEM
-      - ml_kem
-    standards:
-      - FIPS 203
-    references:
-      - https://csrc.nist.gov/pubs/fips/203/final
-
-  - id: ml-kem-512
-    name: ML-KEM-512
-    family: kem
-    status: pqc
-    aliases:
-      - ML-KEM-512
-      - MLKEM512
-    standards:
-      - FIPS 203
-    references:
-      - https://csrc.nist.gov/pubs/fips/203/final
-
-  - id: ml-kem-768
-    name: ML-KEM-768
-    family: kem
-    status: pqc
-    aliases:
-      - ML-KEM-768
-      - MLKEM768
-    standards:
-      - FIPS 203
-    references:
-      - https://csrc.nist.gov/pubs/fips/203/final
-
-  - id: ml-kem-1024
-    name: ML-KEM-1024
-    family: kem
-    status: pqc
-    aliases:
-      - ML-KEM-1024
-      - MLKEM1024
-    standards:
-      - FIPS 203
-    references:
-      - https://csrc.nist.gov/pubs/fips/203/final
-
-  - id: hqc
-    name: HQC
-    family: kem
-    status: candidate
-    aliases:
-      - HQC
-    standards:
-      - FIPS 207 (in development)
-    references:
-      - https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/selected-algorithms
-    notes: "Selected by NIST in 2025. Not a final standard. Do not count it as standardized PQC."
-
-  - id: x25519mlkem768
-    name: X25519MLKEM768
-    family: kem
-    status: hybrid
-    aliases:
-      - X25519MLKEM768
-      - x25519_mlkem768
-      - mlkem768x25519-sha256
-    standards:
-      - RFC 10024
-      - RFC 10042
-    references:
-      - https://www.rfc-editor.org/rfc/rfc10024
-      - https://www.rfc-editor.org/rfc/rfc10042
-
-  - id: secp256r1mlkem768
-    name: SecP256r1MLKEM768
-    family: kem
-    status: hybrid
-    aliases:
-      - SecP256r1MLKEM768
-      - secp256r1_mlkem768
-    standards:
-      - RFC 10024
-    references:
-      - https://www.rfc-editor.org/rfc/rfc10024
-
-  - id: secp384r1mlkem1024
-    name: SecP384r1MLKEM1024
-    family: kem
-    status: hybrid
-    aliases:
-      - SecP384r1MLKEM1024
-    standards:
-      - RFC 10024
-    references:
-      - https://www.rfc-editor.org/rfc/rfc10024
-
-  - id: sntrup761x25519
-    name: sntrup761x25519-sha512
-    family: kem
-    status: hybrid
-    aliases:
-      - sntrup761x25519-sha512
-      - sntrup761x25519
-    standards:
-      - RFC 9941
-    references:
-      - https://www.rfc-editor.org/rfc/rfc9941
-
+    aliases: [ML-KEM, ML-KEM-768]
+    references: [https://example.invalid/ml-kem]
   - id: ml-dsa
     name: ML-DSA
     family: signature
     status: pqc
-    aliases:
-      - ML-DSA
-      - MLDSA
-      - ml_dsa
-    standards:
-      - FIPS 204
-    references:
-      - https://csrc.nist.gov/pubs/fips/204/final
-
-  - id: ml-dsa-44
-    name: ML-DSA-44
-    family: signature
-    status: pqc
-    aliases:
-      - ML-DSA-44
-      - MLDSA44
-    standards:
-      - FIPS 204
-    references:
-      - https://csrc.nist.gov/pubs/fips/204/final
-
-  - id: ml-dsa-65
-    name: ML-DSA-65
-    family: signature
-    status: pqc
-    aliases:
-      - ML-DSA-65
-      - MLDSA65
-    standards:
-      - FIPS 204
-    references:
-      - https://csrc.nist.gov/pubs/fips/204/final
-
-  - id: ml-dsa-87
-    name: ML-DSA-87
-    family: signature
-    status: pqc
-    aliases:
-      - ML-DSA-87
-      - MLDSA87
-    standards:
-      - FIPS 204
-    references:
-      - https://csrc.nist.gov/pubs/fips/204/final
-
-  - id: fn-dsa
-    name: FN-DSA
-    family: signature
-    status: candidate
-    aliases:
-      - FN-DSA
-      - Falcon
-    standards:
-      - FIPS 206 (in development)
-    references:
-      - https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/selected-algorithms
-    notes: "FIPS 206 is still in development. Not a final standard."
-
+    aliases: [ML-DSA, ML-DSA-65]
+    references: [https://example.invalid/ml-dsa]
   - id: slh-dsa
     name: SLH-DSA
     family: signature
     status: pqc
-    aliases:
-      - SLH-DSA
-      - SPHINCS+
-      - SPHINCS
-    standards:
-      - FIPS 205
-    references:
-      - https://csrc.nist.gov/pubs/fips/205/final
-
-  - id: slh-dsa-128s
-    name: SLH-DSA-128s
-    family: signature
-    status: pqc
-    aliases:
-      - SLH-DSA-128s
-    standards:
-      - FIPS 205
-    references:
-      - https://csrc.nist.gov/pubs/fips/205/final
-
-  - id: lms
-    name: LMS
-    family: signature
-    status: pqc
-    aliases:
-      - LMS
-    standards:
-      - SP 800-208
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/208/final
-    notes: "Stateful hash-based signature. Key state management is required."
-
-  - id: xmss
-    name: XMSS
-    family: signature
-    status: pqc
-    aliases:
-      - XMSS
-    standards:
-      - SP 800-208
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/208/final
-    notes: "Stateful hash-based signature. Key state management is required."
-
-  - id: md5
-    name: MD5
-    family: hash
-    status: classically-broken
-    aliases:
-      - MD5
-    references:
-      - https://www.rfc-editor.org/rfc/rfc6151
-
+    aliases: [SLH-DSA]
+    references: [https://example.invalid/slh-dsa]
   - id: sha-1
     name: SHA-1
     family: hash
     status: classically-broken
-    aliases:
-      - SHA-1
-      - SHA1
-      - sha1
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
-
+    aliases: [SHA-1, SHA1]
+    references: [https://example.invalid/sha-1]
   - id: sha-256
     name: SHA-256
     family: hash
     status: acceptable
-    aliases:
-      - SHA-256
-      - SHA256
-      - sha256
-    standards:
-      - FIPS 180-4
-    references:
-      - https://csrc.nist.gov/pubs/fips/180-4/upd1/final
-
-  - id: sha-384
-    name: SHA-384
-    family: hash
-    status: acceptable
-    aliases:
-      - SHA-384
-      - SHA384
-    standards:
-      - FIPS 180-4
-    references:
-      - https://csrc.nist.gov/pubs/fips/180-4/upd1/final
-
-  - id: sha-512
-    name: SHA-512
-    family: hash
-    status: acceptable
-    aliases:
-      - SHA-512
-      - SHA512
-    standards:
-      - FIPS 180-4
-    references:
-      - https://csrc.nist.gov/pubs/fips/180-4/upd1/final
-
-  - id: 3des
-    name: 3DES
-    family: symmetric
-    status: deprecated
-    aliases:
-      - 3DES
-      - DESede
-      - Triple DES
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/131/a/r2/final
-
-  - id: rc4
-    name: RC4
-    family: symmetric
-    status: deprecated
-    aliases:
-      - RC4
-      - ARCFOUR
-    references:
-      - https://www.rfc-editor.org/rfc/rfc7465
-
-  - id: aes-128-gcm
-    name: AES-128-GCM
-    family: symmetric
-    status: weakened
-    aliases:
-      - AES-128-GCM
-      - aes128-gcm
-    standards:
-      - FIPS 197
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/38d/final
-    notes: "Grover reduces the effective margin. AES-256-GCM is preferred for long-term use."
-
-  - id: aes-256-gcm
-    name: AES-256-GCM
-    family: symmetric
-    status: acceptable
-    aliases:
-      - AES-256-GCM
-      - aes256-gcm
-    standards:
-      - FIPS 197
-    references:
-      - https://csrc.nist.gov/pubs/sp/800/38d/final
-
-  - id: chacha20-poly1305
-    name: ChaCha20-Poly1305
-    family: symmetric
-    status: acceptable
-    aliases:
-      - ChaCha20-Poly1305
-      - chacha20-poly1305
-    standards:
-      - RFC 8439
-    references:
-      - https://www.rfc-editor.org/rfc/rfc8439
-
+    aliases: [SHA-256, SHA256]
+    references: [https://example.invalid/sha-256]
+  - id: x25519
+    name: X25519
+    family: key-exchange
+    status: classical
+    aliases: [X25519]
+    references: [https://example.invalid/x25519]
+  - id: x25519mlkem768
+    name: X25519MLKEM768
+    family: kem
+    status: hybrid
+    aliases: [X25519MLKEM768]
+    references: [https://example.invalid/x25519mlkem768]
+  - id: sntrup761x25519
+    name: sntrup761x25519
+    family: kem
+    status: hybrid
+    aliases: [sntrup761x25519]
+    references: [https://example.invalid/sntrup761x25519]
   - id: tls-1.0
     name: TLS 1.0
     family: protocol
     status: deprecated
-    aliases:
-      - TLSv1.0
-      - TLS 1.0
-      - TLS1.0
-    references:
-      - https://www.rfc-editor.org/rfc/rfc8996
-
+    aliases: [TLSv1.0]
+    references: [https://example.invalid/tls10]
   - id: tls-1.1
     name: TLS 1.1
     family: protocol
     status: deprecated
-    aliases:
-      - TLSv1.1
-      - TLS 1.1
-      - TLS1.1
-    references:
-      - https://www.rfc-editor.org/rfc/rfc8996
-
+    aliases: [TLSv1.1]
+    references: [https://example.invalid/tls11]
   - id: tls-1.2
     name: TLS 1.2
     family: protocol
     status: classical
-    aliases:
-      - TLSv1.2
-      - TLS 1.2
-      - TLS1.2
-    references:
-      - https://www.rfc-editor.org/rfc/rfc5246
-    notes: "TLS 1.2 can carry hybrid groups, but the protocol itself is not the PQC evidence."
-
+    aliases: [TLSv1.2]
+    references: [https://example.invalid/tls12]
   - id: tls-1.3
     name: TLS 1.3
     family: protocol
     status: acceptable
-    aliases:
-      - TLSv1.3
-      - TLS 1.3
-      - TLS1.3
-    references:
-      - https://www.rfc-editor.org/rfc/rfc8446
-    notes: "TLS 1.3 is the transport for hybrid groups such as X25519MLKEM768."
+    aliases: [TLSv1.3]
+    references: [https://example.invalid/tls13]

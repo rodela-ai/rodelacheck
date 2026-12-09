@@ -40,7 +40,7 @@ func TestAlgorithmsList(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	if !strings.Contains(stdout, "rsa") || !strings.Contains(stdout, "ml-kem-768") {
+	if !strings.Contains(stdout, "rsa") || !strings.Contains(stdout, "ml-kem") {
 		t.Fatalf("unexpected list:\n%s", stdout)
 	}
 }
@@ -168,5 +168,26 @@ func TestOutputDashIsStdout(t *testing.T) {
 	}
 	if !strings.Contains(stdout, `"schema_version": "3"`) {
 		t.Fatalf("unexpected output: %s", stdout)
+	}
+}
+
+func TestBaselineRecomputesVerdict(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "main.go", "package main\nimport \"crypto/rsa\"\n")
+	baseline := filepath.Join(t.TempDir(), "baseline.json")
+	code, _, stderr := run(t, "scan", dir, "--write-baseline", baseline, "--fail-on", "none")
+	if code != 0 {
+		t.Fatalf("write baseline: exit %d: %s", code, stderr)
+	}
+	code, stdout, stderr := run(t, "scan", dir, "--baseline", baseline, "--fail-on", "classical")
+	if code != 0 {
+		t.Fatalf("baselined classical scan should pass: exit %d stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "LEVEL 0  UNKNOWN") {
+		t.Fatalf("baseline must recompute the level: %s", stdout)
+	}
+	code, _, _ = run(t, "scan", dir, "--baseline", baseline, "--fail-on", "1")
+	if code != 1 {
+		t.Fatalf("unknown level must fail --fail-on 1, got %d", code)
 	}
 }

@@ -21,5 +21,6 @@ sha256sums_aarch64=('REPLACE_WITH_SHA256_AARCH64')
 package() {
   install -Dm755 "${srcdir}/rodelacheck" "${pkgdir}/usr/bin/rodelacheck"
   install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/rodelacheck/LICENSE"
+  install -Dm644 "${srcdir}/THIRD_PARTY_NOTICES.md" "${pkgdir}/usr/share/licenses/rodelacheck/THIRD_PARTY_NOTICES.md"
   install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/rodelacheck/README.md"
 }

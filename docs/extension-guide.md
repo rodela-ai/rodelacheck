@@ -43,7 +43,7 @@ Every detector needs a positive and a negative fixture. A detector without both 
 
 ## Standard
 
-RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository. The product downloads the catalog; it does not embed it.
+RPRS 0.1 is the normative definition. The catalog and the standard live in the public `rprs-catalog` repository, which is a read-only reference and does not accept public PRs. The product downloads the catalog; it does not embed it.
 
 ## Limits
 

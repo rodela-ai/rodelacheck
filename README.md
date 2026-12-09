@@ -221,4 +221,6 @@ The detection patterns live in `data/`. The algorithm catalog is downloaded from
 
 ## License
 
-MIT. Copyright 2026 RODELA.AI.
+The `rodelacheck` code is MIT. Copyright 2026 RODELA.AI.
+
+The RPRS catalog and standard downloaded from `rprs-catalog` are proprietary. They are public for reference only and are not covered by the MIT license. Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
