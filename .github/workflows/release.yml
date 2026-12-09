@@ -144,7 +144,7 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
           chmod 600 ~/.ssh/aur
-          # shortcut: known_hosts se acepta por TOFU, fijar la huella oficial cuando se configure la cuenta.
+          # shortcut: known_hosts is accepted by TOFU; pin the official fingerprint when the account is configured.
           ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
           git clone ssh://aur@aur.archlinux.org/rodelacheck-bin.git aur-repo

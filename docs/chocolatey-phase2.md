@@ -1,24 +1,24 @@
-# Chocolatey: fase 2
+# Chocolatey: phase 2
 
-Chocolatey no se publica en v0.1.0. Windows se cubre con el zip de la release y el binario `rodelacheck.exe`, que se prueba en CI. La fase 2 añade el paquete `rodelacheck` a community.chocolatey.org.
+Chocolatey is not published in v0.1.0. Windows is covered by the release zip and the `rodelacheck.exe` binary, which is tested in CI. Phase 2 adds the `rodelacheck` package to community.chocolatey.org.
 
-## Por qué se aplaza
+## Why it is deferred
 
-1. Chocolatey exige una cuenta y una API key que no están configuradas.
-2. La moderación de la comunidad puede tardar días.
-3. El zip de la release ya permite instalar y verificar el binario.
-4. El paquete debe apuntar a una release estable con checksums publicados, no a un snapshot.
+1. Chocolatey requires an account and an API key that are not configured.
+2. Community moderation can take days.
+3. The release zip already allows installing and verifying the binary.
+4. The package must point to a stable release with published checksums, not a snapshot.
 
-## Qué hará falta
+## What will be needed
 
-1. Una cuenta de Chocolatey con API key.
-2. El paquete `rodelacheck` con `rodelacheck.nuspec`.
-3. Un script `tools/chocolateyinstall.ps1` que descargue el zip de la release y verifique el SHA256.
-4. Un script `tools/chocolateyuninstall.ps1` que retire el shim.
-5. Una prueba en Windows 11 con `choco install rodelacheck`.
-6. La actualización del README y de `docs/install.md`.
+1. A Chocolatey account with an API key.
+2. The `rodelacheck` package with `rodelacheck.nuspec`.
+3. A `tools/chocolateyinstall.ps1` script that downloads the release zip and verifies its SHA256.
+4. A `tools/chocolateyuninstall.ps1` script that removes the shim.
+5. A Windows 11 test with `choco install rodelacheck`.
+6. README and `docs/install.md` updates.
 
-## Estructura propuesta
+## Proposed structure
 
 ```text
 packaging/chocolatey/
@@ -42,7 +42,7 @@ packaging/chocolatey/
     <projectUrl>https://github.com/rodela-ai/rodelacheck</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <description>Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux.</description>
+    <description>Post-quantum readiness scanner for Git repositories and Linux supply chains.</description>
     <tags>pqc post-quantum security scanner git linux</tags>
   </metadata>
   <files>
@@ -51,7 +51,7 @@ packaging/chocolatey/
 </package>
 ```
 
-## Script de instalación
+## Install script
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -61,16 +61,16 @@ $checksum = 'REPLACE_WITH_SHA256'
 Install-ChocolateyZipPackage -PackageName 'rodelacheck' -Url $url -UnzipLocation $toolsDir -Checksum $checksum -ChecksumType 'sha256'
 ```
 
-El checksum se toma de `rodelacheck_<version>_checksums.txt`. No se usa `SKIP`.
+The checksum comes from `rodelacheck_<version>_checksums.txt`. Do not use `SKIP`.
 
-## Publicación
+## Publication
 
 ```powershell
 choco pack packaging/chocolatey/rodelacheck.nuspec
 choco push rodelacheck.0.1.0.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
 ```
 
-## Verificación
+## Verification
 
 ```powershell
 choco install rodelacheck -y
@@ -79,14 +79,14 @@ rodelacheck scan . --format json --fail-on high
 choco uninstall rodelacheck -y
 ```
 
-## Criterios de salida de fase 2
+## Phase 2 exit criteria
 
-1. El paquete está aprobado en community.chocolatey.org.
-2. `choco install rodelacheck` funciona en Windows 11 limpio.
-3. `rodelacheck version` responde.
-4. El checksum del zip coincide con la release.
-5. El README y `docs/install.md` mencionan Chocolatey sin prometer que sea PQC.
+1. The package is approved on community.chocolatey.org.
+2. `choco install rodelacheck` works on a clean Windows 11 system.
+3. `rodelacheck version` responds.
+4. The zip checksum matches the release.
+5. README and `docs/install.md` mention Chocolatey without claiming it is PQC.
 
-## Lo que no cambia
+## What does not change
 
-El binario, el comando y el paquete se llaman `rodelacheck`. No se publica ningún artefacto llamado `rodela` a secas. Chocolatey no altera el alcance del escáner: sigue siendo un análisis de repositorio, no de host en vivo.
+The binary, command and package are named `rodelacheck`. No artefact named `rodela` is published. Chocolatey does not change the scanner scope: it remains a repository analysis, not a live host scan.

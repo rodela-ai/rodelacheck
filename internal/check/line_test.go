@@ -14,7 +14,7 @@ func TestLineTokenCheckHandlesContinuations(t *testing.T) {
 		Confidence:  ConfidenceHigh,
 		Family:      "test",
 		Profiles:    []string{"nist"},
-	}, `(?i)^\s*KexAlgorithms\b`, []string{"mlkem"}, "KexAlgorithms sin ML-KEM")
+	}, `(?i)^\s*KexAlgorithms\b`, []string{"mlkem"}, "KexAlgorithms without ML-KEM")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,10 +1,10 @@
-# Guía de extensión de chequeos
+# Check extension guide
 
-Rodela Check es modular, pero no carga plugins externos. Un chequeo es código Go compilado dentro del binario y, cuando aplica, una regla de patrón declarativa. El motor no cambia cuando se añade un chequeo nuevo.
+Rodela Check is modular, but it does not load external plugins. A check is Go code compiled into the binary and, where applicable, a declarative pattern rule. The engine does not change when a new check is added.
 
-## Contrato de un chequeo
+## Check contract
 
-Un chequeo implementa `check.Check`:
+A check implements `check.Check`:
 
 ```go
 type Check interface {
@@ -13,7 +13,7 @@ type Check interface {
 }
 ```
 
-`Metadata` declara identidad y alcance:
+`Metadata` declares identity and scope:
 
 ```go
 type Metadata struct {
@@ -31,65 +31,65 @@ type Metadata struct {
 }
 ```
 
-Reglas de identidad:
+Identity rules:
 
-1. `ID` usa el formato `familia.nombre_corto`, en minúsculas y con guiones bajos.
-2. `Family` coincide con el prefijo del ID, salvo la familia `linux-supply`, que usa el prefijo `linux`.
-3. `Profiles` no puede estar vacío. Los perfiles válidos son `nist`, `cnsa2`, `ai-resilience` y `auth-2029`.
-4. `Globs` limita los archivos que recibe el chequeo. Un glob sin barra se aplica al nombre base; un glob con barra se aplica a la ruta relativa.
-5. `References` apunta a fuentes primarias, no a blogs.
-6. `Remediation` dice qué hacer, no solo qué está mal.
+1. `ID` uses `family.short_name`, lowercase and underscores.
+2. `Family` matches the ID prefix, except `linux-supply`, which uses the `linux` prefix.
+3. `Profiles` cannot be empty. Valid profiles are `nist`, `cnsa2`, `ai-resilience` and `auth-2029`.
+4. `Globs` limits the files the check receives. A glob without a slash applies to the base name; a glob with a slash applies to the relative path.
+5. `References` points to primary sources, not blogs.
+6. `Remediation` says what to do, not only what is wrong.
 
-## Tres formas de implementar
+## Three implementation styles
 
-### Patrón declarativo
+### Declarative pattern
 
-Usa `check.NewPatternCheck` cuando el chequeo se reduce a una o varias expresiones regulares:
+Use `check.NewPatternCheck` when the check reduces to one or more regular expressions:
 
 ```go
 common.Pattern(check.Metadata{
     ID:          "transport.tls_legacy",
-    Title:       "TLS 1.0/1.1 habilitado",
-    Description: "La configuración permite versiones anteriores a TLS 1.2.",
+    Title:       "TLS 1.0/1.1 enabled",
+    Description: "The configuration allows versions older than TLS 1.2.",
     Severity:    check.SeverityHigh,
     Confidence:  check.ConfidenceHigh,
     Family:      "transport",
     Profiles:    allProfiles,
     Tags:        []string{"tls", "legacy"},
     Globs:       []string{"*.conf", "*.yml", "Dockerfile"},
-    Remediation: "Exigir TLS 1.3 y retirar TLS 1.0 y 1.1.",
+    Remediation: "Require TLS 1.3 and remove TLS 1.0 and 1.1.",
     References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 }, []check.Pattern{
-    {Regex: `(?i)\bssl_protocols\b[^\n;]*\bTLSv1\b`, Message: "TLS 1.0 habilitado."},
+    {Regex: `(?i)\bssl_protocols\b[^\n;]*\bTLSv1\b`, Message: "TLS 1.0 enabled."},
 })
 ```
 
-Cada patrón puede sobrescribir `Confidence` y `Message`. El motor deduplica hallazgos por línea y mensaje.
+Each pattern can override `Confidence` and `Message`. The engine deduplicates findings by check and line.
 
-### Línea con tokens obligatorios
+### Line with required tokens
 
-Usa `check.NewLineTokenCheck` cuando una directiva debe contener al menos uno de varios tokens:
+Use `check.NewLineTokenCheck` when a directive must contain at least one of several tokens:
 
 ```go
 common.Line(check.Metadata{
     ID:          "ssh.kex_no_mlkem",
-    Title:       "KexAlgorithms sin ML-KEM",
-    Description: "La lista explícita no incluye el key exchange híbrido.",
+    Title:       "KexAlgorithms without ML-KEM",
+    Description: "The explicit list does not include hybrid key exchange.",
     Severity:    check.SeverityHigh,
     Confidence:  check.ConfidenceHigh,
     Family:      "ssh",
     Profiles:    allProfiles,
     Globs:       []string{"sshd_config", "*.conf"},
-    Remediation: "Añadir mlkem768x25519-sha256 al principio de KexAlgorithms.",
+    Remediation: "Add mlkem768x25519-sha256 at the top of KexAlgorithms.",
     References:  []string{"https://www.openssh.com/pq.html"},
-}, `(?i)^\s*KexAlgorithms\b`, []string{"mlkem", "sntrup"}, "KexAlgorithms explícito sin ML-KEM.")
+}, `(?i)^\s*KexAlgorithms\b`, []string{"mlkem", "sntrup"}, "Explicit KexAlgorithms without ML-KEM.")
 ```
 
-El chequeo reporta la línea completa cuando coincide con el regex y no contiene ninguno de los tokens, en minúsculas.
+The check reports the line when it matches the regex and does not contain any of the tokens, lowercased.
 
-### Chequeo Go a medida
+### Custom Go check
 
-Implementa `Check` cuando necesitas parsear un formato, como certificados X.509:
+Implement `Check` when you need to parse a format, such as X.509 certificates:
 
 ```go
 type certCheck struct {
@@ -99,31 +99,32 @@ type certCheck struct {
 func (c *certCheck) Meta() check.Metadata { return c.meta }
 
 func (c *certCheck) Run(ctx context.Context, in check.Input) ([]check.Finding, error) {
-    // Parsear PEM o DER, evaluar la condición y usar check.MakeFinding.
+    // Parse PEM or DER, evaluate the condition and use check.MakeFinding.
     return nil, nil
 }
 ```
 
-Usa `check.MakeFinding` para que la ruta, línea, columna, evidencia, confianza y remediación sean consistentes con el resto del motor. No inventes un formato de hallazgo.
+Use `check.MakeFinding` so path, line, column, evidence, confidence and remediation stay consistent with the engine. Do not invent a finding format.
 
-## Dónde vive un chequeo
+## Where a check lives
 
-1. Crea o reutiliza un paquete en `internal/checks/<familia>/`.
-2. Añade la función `Checks()` que devuelve `[]check.Check`.
-3. Registra la familia en `internal/checks/all/all.go`.
-4. Añade el ID a `internal/checks/all/all_test.go` si cambia el recuento o las familias.
-5. Añade una muestra positiva en `internal/checks/all/samples_test.go`. El test falla si un chequeo no tiene muestra o no produce ningún hallazgo.
+1. Create or reuse a package under `internal/checks/<family>/`.
+2. Add the `Checks()` function returning `[]check.Check`.
+3. Register the family in `internal/checks/all/all.go`.
+4. Add the ID to `internal/checks/all/all_test.go` if the count or families change.
+5. Add a positive sample in `internal/checks/all/samples_test.go`. The test fails if a check has no sample or produces no finding.
+6. Add a negative sample. The test fails if a clean sample produces a finding.
 
-## Pruebas mínimas
+## Minimum tests
 
-Todo chequeo nuevo necesita:
+Every new check needs:
 
-1. Una muestra positiva que produzca al menos un hallazgo.
-2. Una muestra negativa que no produzca ninguno.
-3. Una prueba de la ruta y la línea del hallazgo, si el formato lo permite.
-4. Una prueba de que el glob no se aplica a archivos fuera de alcance.
+1. A positive sample that produces at least one finding.
+2. A negative sample that produces none.
+3. A test for the path and line of the finding, when the format allows it.
+4. A test that the glob does not apply to files outside scope.
 
-Ejecuta:
+Run:
 
 ```bash
 go test ./...
@@ -133,50 +134,50 @@ go build -o bin/rodelacheck ./cmd/rodelacheck
 ./bin/rodelacheck scan . --fail-on none
 ```
 
-## Presupuesto de reglas
+## Rule budget
 
-v0.1.0 tiene exactamente 30 chequeos. Un chequeo nuevo debe reemplazar uno existente o esperar a v0.2. El límite evita duplicados, falsos positivos y un producto que promete más de lo que puede mantener.
+v0.1.0 has exactly 30 checks. A new check must replace an existing one or wait for v0.2. The limit avoids duplicates, false positives and a product that promises more than it can maintain.
 
-Antes de proponer un chequeo, responde:
+Before proposing a check, answer:
 
-1. ¿Qué error real detecta?
-2. ¿Qué evidencia deja?
-3. ¿Qué falso positivo previsible tiene?
-4. ¿Qué fuente primaria lo respalda?
-5. ¿Qué remediación concreta propone?
+1. What real error does it detect?
+2. What evidence does it leave?
+3. What predictable false positive does it have?
+4. What primary source supports it?
+5. What concrete remediation does it propose?
 
-Si falta una de esas respuestas, el chequeo no entra.
+If one answer is missing, the check does not enter.
 
-## Perfiles y severidad
+## Profiles and severity
 
-Un chequeo puede pertenecer a varios perfiles. La severidad no cambia por perfil; para eso existen `severity_overrides` en la configuración. La confianza expresa cuánto evidencia tiene el hallazgo, no cuánto importa.
+A check can belong to several profiles. Severity does not change per profile; use `severity_overrides` in the configuration for that. Confidence expresses how much evidence a finding has, not how much it matters.
 
-No uses `critical` para todo. La escala es:
+Do not use `critical` for everything. The scale is:
 
-1. `critical`: ruptura clásica o exposición inmediata.
-2. `high`: dependencia clara de criptografía vulnerable con fecha de retirada.
-3. `medium`: riesgo de configuración o de cadena de suministro.
-4. `low`: higiene o deuda.
-5. `info`: contexto sin acción inmediata.
+1. `critical`: classical breakage or immediate exposure.
+2. `high`: clear dependency on vulnerable cryptography with a retirement date.
+3. `medium`: configuration or supply chain risk.
+4. `low`: hygiene or debt.
+5. `info`: context without immediate action.
 
-## Lo que no se acepta
+## What is not accepted
 
 1. Auto-fix.
-2. Plugins externos, WASM o Go plugins.
-3. Llamadas a red durante el escaneo.
-4. Ejecución de código del repositorio escaneado.
-5. Afirmaciones de certificación.
-6. Reglas que solo detectan una versión de una distribución sin explicar el rango.
-7. Referencias a blogs sin fuente primaria.
+2. External plugins, WASM or Go plugins.
+3. Network calls during a scan.
+4. Execution of code from the scanned repository.
+5. Certification claims.
+6. Rules that only detect one distribution version without explaining the range.
+7. Blog references without a primary source.
 
-## Revisión
+## Review
 
-Antes de publicar un chequeo nuevo:
+Before publishing a new check:
 
-1. Ejecuta `go test ./...` y `go vet ./...`.
-2. Ejecuta el escáner sobre su propio repositorio.
-3. Revisa que la evidencia no incluya secretos.
-4. Revisa que la remediación no dependa de una versión inexistente.
-5. Pide una revisión independiente si el chequeo toca firma de paquetes, Secure Boot o kernel.
+1. Run `go test ./...` and `go vet ./...`.
+2. Run the scanner on its own repository.
+3. Check that the evidence does not include secrets.
+4. Check that the remediation does not depend on a version that does not exist.
+5. Ask for an independent review if the check touches package signing, Secure Boot or the kernel.
 
-La revisión independiente es obligatoria para cambios en `linux-supply` y `pki`. Un error ahí puede dar una falsa sensación de seguridad.
+Independent review is mandatory for changes in `linux-supply` and `pki`. A mistake there can create a false sense of security.

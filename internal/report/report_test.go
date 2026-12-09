@@ -19,7 +19,7 @@ func sampleReport() Report {
 			Path:       "nginx.conf",
 			Line:       3,
 			Column:     5,
-			Message:    "Configuración TLS permite versiones obsoletas.",
+			Message:    "TLS configuration allows obsolete versions.",
 			Evidence:   "ssl_protocols TLSv1;",
 			Confidence: check.ConfidenceHigh,
 		}},
@@ -31,7 +31,7 @@ func sampleReport() Report {
 	rep.Rules = []check.Metadata{{
 		ID:          "transport.tls_legacy",
 		Title:       "TLS obsoleto",
-		Description: "Descripción",
+		Description: "Description",
 		Severity:    check.SeverityHigh,
 		Confidence:  check.ConfidenceHigh,
 		Family:      "transport",

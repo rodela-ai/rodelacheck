@@ -1,6 +1,6 @@
 # Template: packaging/homebrew/render.sh fills __VERSION__ and the SHA256 placeholders.
 class Rodelacheck < Formula
-  desc "Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux"
+  desc "Post-quantum readiness scanner for Git repositories and Linux supply chains"
   homepage "https://github.com/rodela-ai/rodelacheck"
   version "0.1.0"
   license "MIT"

@@ -86,8 +86,8 @@ nfpms:
     homepage: "https://github.com/rodela-ai/rodelacheck"
     maintainer: "RODELA.AI <dev@rodela.ai>"
     description: |-
-      Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux.
-      Detecta TLS, SSH, PKI, dependencias y firma de paquetes sin ejecutar el código escaneado.
+      Post-quantum readiness scanner for Git repositories and Linux supply chains.
+      Detects TLS, SSH, PKI, dependencies and package signing without executing the scanned code.
     license: MIT
     formats:
       - deb
@@ -111,7 +111,7 @@ nfpms:
 aurs:
   - name: rodelacheck-bin
     homepage: "https://github.com/rodela-ai/rodelacheck"
-    description: "Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux."
+    description: "Post-quantum readiness scanner for Git repositories and Linux supply chains."
     maintainers:
       - "RODELA.AI <dev@rodela.ai>"
     license: MIT
@@ -119,11 +119,11 @@ aurs:
     depends:
       - git
     optdepends:
-      - "ca-certificates: para validar cadenas TLS"
+      - "ca-certificates: for TLS chain validation"
     package: |-
       install -Dm755 "./rodelacheck" "${pkgdir}/usr/bin/rodelacheck"
       install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/rodelacheck/LICENSE"
 
-# El tap de Homebrew se genera con packaging/homebrew/render.sh a partir de
-# checksums.txt. GoReleaser dejó de generar fórmulas en v2.10, así que no se
-# usa su integración de brew.
+# The Homebrew tap is generated with packaging/homebrew/render.sh from
+# checksums.txt. GoReleaser stopped generating formulas in v2.10, so its brew
+# integration is not used.

@@ -304,7 +304,7 @@ func readRegularFile(root, rel string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s: not a regular file", rel)
 	}
-	// shortcut: queda una ventana TOCTOU entre Lstat y ReadFile; usar O_NOFOLLOW en Unix si el árbol es adversarial.
+	// shortcut: there is a TOCTOU window between Lstat and ReadFile; use O_NOFOLLOW on Unix if the tree is adversarial.
 	return os.ReadFile(path)
 }
 

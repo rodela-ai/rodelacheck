@@ -60,26 +60,26 @@ func (c *certCheck) evaluate(b block) (string, bool) {
 	switch c.kind {
 	case kindRSASmall:
 		if bits, ok := rsaBits(b); ok && bits < 3072 {
-			return fmt.Sprintf("Clave RSA de %d bits; NIST IR 8547 deprecia RSA después de 2030.", bits), true
+			return fmt.Sprintf("RSA key of %d bits; NIST IR 8547 deprecates RSA after 2030.", bits), true
 		}
 	case kindECDSA:
 		if isECDSA(b) {
-			return "Clave ECDSA clásica; NIST IR 8547 deprecia ECDSA después de 2030.", true
+			return "Classical ECDSA key; NIST IR 8547 deprecates ECDSA after 2030.", true
 		}
 	case kindEdDSA:
 		if isEdDSA(b) {
-			return "Clave Ed25519/EdDSA; NIST IR 8547 deprecia EdDSA después de 2030.", true
+			return "Ed25519/EdDSA key; NIST IR 8547 deprecates EdDSA after 2030.", true
 		}
 	case kindCertSHA1:
 		if b.cert != nil {
 			switch b.cert.SignatureAlgorithm {
 			case x509.SHA1WithRSA, x509.ECDSAWithSHA1, x509.DSAWithSHA1:
-				return "Certificado firmado con SHA-1; algoritmo roto clásicamente.", true
+				return "Certificate signed with SHA-1; classically broken algorithm.", true
 			}
 		}
 	case kindCertExpiry2030:
 		if b.cert != nil && b.cert.NotAfter.After(time.Date(2030, 12, 31, 23, 59, 59, 0, time.UTC)) && isClassicalSignature(b.cert.SignatureAlgorithm) {
-			return fmt.Sprintf("Certificado clásico válido hasta %s, más allá de la fecha de deprecación de 2030.", b.cert.NotAfter.Format("2006-01-02")), true
+			return fmt.Sprintf("Classical certificate valid until %s, beyond the 2030 deprecation date.", b.cert.NotAfter.Format("2006-01-02")), true
 		}
 	}
 	return "", false
@@ -192,67 +192,67 @@ func Checks() []check.Check {
 	return []check.Check{
 		must(check.Metadata{
 			ID:          "pki.rsa_small",
-			Title:       "Clave RSA menor de 3072 bits",
-			Description: "La clave RSA tiene menos de 3072 bits. NIST IR 8547 deprecia RSA después de 2030 y lo prohíbe después de 2035, independientemente del tamaño; una clave menor a 3072 bits además es débil frente a ataques clásicos.",
+			Title:       "RSA key smaller than 3072 bits",
+			Description: "The RSA key is smaller than 3072 bits. NIST IR 8547 deprecates RSA after 2030 and prohibits it after 2035, regardless of size; a key smaller than 3072 bits is also weak against classical attacks.",
 			Severity:    check.SeverityHigh,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"rsa", "certificate", "key"},
 			Globs:       pkiGlobs,
-			Remediation: "Migrar a ML-KEM para key establishment y ML-DSA o SLH-DSA para firmas. Mientras tanto, usar RSA de al menos 3072 bits y planificar la retirada.",
+			Remediation: "Migrate to ML-KEM for key establishment and ML-DSA or SLH-DSA for signatures. Meanwhile, use RSA of at least 3072 bits and plan the retirement.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, kindRSASmall),
 		must(check.Metadata{
 			ID:          "pki.ecdsa_classical",
-			Title:       "Clave ECDSA clásica",
-			Description: "La clave usa ECDSA (P-256, P-384 o P-521). NIST IR 8547 deprecia ECDSA después de 2030 y la prohíbe después de 2035. La migración requiere ML-DSA o SLH-DSA para firmas.",
+			Title:       "Classical ECDSA key",
+			Description: "The key uses ECDSA (P-256, P-384 or P-521). NIST IR 8547 deprecates ECDSA after 2030 and prohibits it after 2035. Migration requires ML-DSA or SLH-DSA for signatures.",
 			Severity:    check.SeverityHigh,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"ecdsa", "certificate", "key"},
 			Globs:       pkiGlobs,
-			Remediation: "Emitir certificados y claves ML-DSA o híbridos. Mantener ECDSA solo con una fecha de retirada y un plan de rotación.",
+			Remediation: "Issue ML-DSA or hybrid certificates and keys. Keep ECDSA only with a retirement date and a rotation plan.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, kindECDSA),
 		must(check.Metadata{
 			ID:          "pki.eddsa_classical",
-			Title:       "Clave Ed25519/EdDSA",
-			Description: "La clave usa Ed25519 o EdDSA. NIST IR 8547 deprecia EdDSA después de 2030 y la prohíbe después de 2035. OpenSSH 10.6 añade la firma híbrida ssh-mldsa44-ed25519 para SSH.",
+			Title:       "Ed25519/EdDSA key",
+			Description: "The key uses Ed25519 or EdDSA. NIST IR 8547 deprecates EdDSA after 2030 and prohibits it after 2035. OpenSSH 10.6 adds the hybrid ssh-mldsa44-ed25519 signature for SSH.",
 			Severity:    check.SeverityHigh,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"eddsa", "ed25519", "key"},
 			Globs:       pkiGlobs,
-			Remediation: "Migrar a ML-DSA o a un esquema híbrido. Para SSH, usar ssh-mldsa44-ed25519 con OpenSSH 10.6 o posterior.",
+			Remediation: "Migrate to ML-DSA or a hybrid scheme. For SSH, use ssh-mldsa44-ed25519 with OpenSSH 10.6 or later.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final", "https://www.openssh.com/txt/release-10.6"},
 		}, kindEdDSA),
 		must(check.Metadata{
 			ID:          "pki.cert_sha1",
-			Title:       "Certificado firmado con SHA-1",
-			Description: "El certificado usa SHA-1 en su firma. SHA-1 está roto clásicamente y no debe usarse en ninguna cadena de confianza.",
+			Title:       "Certificate signed with SHA-1",
+			Description: "The certificate uses SHA-1 in its signature. SHA-1 is classically broken and must not be used in any trust chain.",
 			Severity:    check.SeverityCritical,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"certificate", "sha1", "legacy"},
 			Globs:       pkiGlobs,
-			Remediation: "Reemitir el certificado con SHA-256 o SHA-384 y retirar la cadena SHA-1.",
+			Remediation: "Reissue the certificate with SHA-256 or SHA-384 and remove the SHA-1 chain.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, kindCertSHA1),
 		must(check.Metadata{
 			ID:          "pki.cert_expiry_2030",
-			Title:       "Certificado válido más allá de 2030",
-			Description: "El certificado sigue siendo válido después de 2030. Si la autenticación no se migra antes, la organización seguirá dependiendo de una firma clásica durante la ventana de deprecación de NIST.",
+			Title:       "Certificate valid beyond 2030",
+			Description: "The certificate remains valid after 2030. If authentication is not migrated first, the organization will keep depending on a classical signature through the NIST deprecation window.",
 			Severity:    check.SeverityMedium,
 			Confidence:  check.ConfidenceHigh,
 			Family:      "pki",
 			Profiles:    allProfiles,
 			Tags:        []string{"certificate", "expiry", "migration"},
 			Globs:       pkiGlobs,
-			Remediation: "Planificar la rotación a ML-DSA antes de 2030 y evitar certificados de larga vida que crucen la fecha de deprecación.",
+			Remediation: "Plan rotation to ML-DSA before 2030 and avoid long-lived certificates that cross the deprecation date.",
 			References:  []string{"https://csrc.nist.gov/pubs/ir/8547/final"},
 		}, kindCertExpiry2030),
 	}

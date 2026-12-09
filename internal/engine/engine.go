@@ -173,7 +173,7 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 	}
 	if item.ref.Size > opts.MaxFileSize {
 		out.skipped++
-		out.warnings = append(out.warnings, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
+		out.warnings = append(out.warnings, fmt.Sprintf("%s: file larger than %d bytes, skipped", item.ref.Path, opts.MaxFileSize))
 		return out
 	}
 	data, err := opts.Source.Read(ctx, item.ref.Path)
@@ -183,7 +183,7 @@ func runJob(ctx context.Context, opts Options, item job) workerResult {
 	}
 	if int64(len(data)) > opts.MaxFileSize {
 		out.skipped++
-		out.warnings = append(out.warnings, fmt.Sprintf("%s: archivo mayor de %d bytes, omitido", item.ref.Path, opts.MaxFileSize))
+		out.warnings = append(out.warnings, fmt.Sprintf("%s: file larger than %d bytes, skipped", item.ref.Path, opts.MaxFileSize))
 		return out
 	}
 	out.scanned++

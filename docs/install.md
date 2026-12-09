@@ -1,17 +1,17 @@
-# Instalación
+# Installation
 
-Canales de fase 1:
+Phase 1 channels:
 
-1. Debian y Ubuntu con `.deb` y repositorio APT.
-2. Arch Linux con AUR `rodelacheck-bin`.
-3. macOS y Linux con Homebrew.
-4. Windows con el zip de la release.
+1. Debian and Ubuntu with `.deb` and the APT repository.
+2. Arch Linux with AUR `rodelacheck-bin`.
+3. macOS and Linux with Homebrew.
+4. Windows with the release zip.
 
-Chocolatey está documentado en `docs/chocolatey-phase2.md` y no se publica en v0.1.0.
+Chocolatey is documented in `docs/chocolatey-phase2.md` and is not published in v0.1.0.
 
-## Debian y Ubuntu
+## Debian and Ubuntu
 
-### Paquete `.deb`
+### `.deb` package
 
 ```bash
 sudo dpkg -i rodelacheck_0.1.0_linux_amd64.deb
@@ -19,17 +19,17 @@ sudo apt-get -f install
 rodelacheck version
 ```
 
-El paquete instala `/usr/bin/rodelacheck`, la licencia y la documentación en `/usr/share/doc/rodelacheck`. Declara `git` como dependencia y `ca-certificates` como recomendación.
+The package installs `/usr/bin/rodelacheck`, the licence and documentation under `/usr/share/doc/rodelacheck`. It declares `git` as a dependency and `ca-certificates` as a recommendation.
 
-### Repositorio APT
+### APT repository
 
-El repositorio se publica en:
+The repository is published at:
 
 ```text
 https://rodela-ai.github.io/rodelacheck/apt
 ```
 
-La clave pública se publica como `rodelacheck-archive-keyring.gpg` después de configurar la clave GPG de firma. Mientras no exista esa clave, el repositorio no debe usarse.
+The public key is published as `rodelacheck-archive-keyring.gpg` after the signing GPG key is configured. Until that key exists, do not use the repository.
 
 ```bash
 curl -fsSL https://rodela-ai.github.io/rodelacheck/apt/rodelacheck-archive-keyring.gpg \
@@ -40,9 +40,9 @@ sudo apt update
 sudo apt install rodelacheck
 ```
 
-La firma de APT es clásica. Debian 13 verifica con Sequoia sobre nettle, sin PQC por defecto; Ubuntu usa OpenSSL. No se afirma que este repositorio use firmas post-cuánticas.
+APT signing is classical. Debian 13 verifies with Sequoia over nettle, without PQC by default; Ubuntu uses OpenSSL. Rodela Check does not claim that this repository uses post-quantum signatures.
 
-### Compilar desde fuente
+### Build from source
 
 ```bash
 git clone https://github.com/rodela-ai/rodelacheck.git
@@ -51,18 +51,18 @@ make build
 sudo install -Dm755 bin/rodelacheck /usr/local/bin/rodelacheck
 ```
 
-Go 1.23.4 o posterior. El proyecto no requiere CGO.
+Go 1.23.4 or later. The project does not require CGO.
 
 ## Arch Linux
 
 ```bash
 yay -S rodelacheck-bin
-# o
+# or
 paru -S rodelacheck-bin
 rodelacheck version
 ```
 
-El PKGBUILD está en `packaging/aur/PKGBUILD`. Usa los binarios de la release y verifica el SHA256. La publicación en AUR necesita una clave SSH registrada en la cuenta de AUR. Sin esa clave, el paquete no se publica y el goal se detiene para pedirla.
+The PKGBUILD is in `packaging/aur/PKGBUILD`. It uses the release binaries and verifies their SHA256. Publishing to AUR requires an SSH key registered on the AUR account. Without that key, the package is not published and the goal stops to request it.
 
 ## Homebrew
 
@@ -73,21 +73,21 @@ brew install rodela-ai/rodelacheck/rodelacheck
 rodelacheck version
 ```
 
-La fórmula está en `packaging/homebrew/rodelacheck.rb`. Descarga los binarios de macOS Intel, macOS Apple Silicon, Linux amd64 y Linux arm64, y verifica cada SHA256. `brew trust` es necesario porque Homebrew 6 exige confianza explícita en taps de terceros.
+The formula is in `packaging/homebrew/rodelacheck.rb`. It downloads the macOS Intel, macOS Apple Silicon, Linux amd64 and Linux arm64 binaries and verifies each SHA256. `brew trust` is required because Homebrew 6 requires explicit trust for third-party taps.
 
-La fórmula se renderiza con `packaging/homebrew/render.sh` a partir de `checksums.txt`. La actualización automática del tap necesita un token con permiso de escritura sobre `rodela-ai/homebrew-rodelacheck`.
+The formula is rendered with `packaging/homebrew/render.sh` from `checksums.txt`. Automatic tap updates need a token with write access to `rodela-ai/homebrew-rodelacheck`.
 
 ## Windows
 
-1. Descarga `rodelacheck_0.1.0_windows_amd64.zip` desde GitHub Releases.
-2. Verifica el SHA256 con `rodelacheck_0.1.0_checksums.txt`.
-3. Descomprime en una carpeta estable.
-4. Añade esa carpeta al `PATH`.
-5. Ejecuta `rodelacheck version`.
+1. Download `rodelacheck_0.1.0_windows_amd64.zip` from GitHub Releases.
+2. Verify the SHA256 with `rodelacheck_0.1.0_checksums.txt`.
+3. Unzip it to a stable folder.
+4. Add that folder to `PATH`.
+5. Run `rodelacheck version`.
 
-Chocolatey queda para la fase 2.
+Chocolatey is phase 2.
 
-## Verificación de la release
+## Release verification
 
 ```bash
 cosign verify-blob \
@@ -100,16 +100,16 @@ gh attestation verify rodelacheck_0.1.0_linux_amd64.tar.gz \
   --repo rodela-ai/rodelacheck
 ```
 
-El bundle Sigstore cubre el archivo de checksums. La atestación SLSA cubre los archivos tar.gz; los `.deb`, el zip de Windows y los checksums se verifican con SHA256. La firma Sigstore y la atestación SLSA no cubren los paquetes de distribución una vez instalados.
+The Sigstore bundle covers the checksum file. The SLSA attestation covers the tar.gz archives; `.deb`, the Windows zip and the checksums are verified with SHA256. Sigstore and SLSA do not cover distribution packages after installation.
 
-## Requisitos
+## Requirements
 
-1. Git 2.25 o posterior para `--rev` y `--diff`.
-2. Linux, macOS o Windows de 64 bits.
-3. Sin dependencias de red durante el escaneo.
-4. Sin permisos de root para escanear un repositorio.
+1. Git 2.25 or later for `--rev` and `--diff`.
+2. Linux, macOS or 64-bit Windows.
+3. No network dependency during a scan.
+4. No root permission to scan a repository.
 
-## Desinstalación
+## Uninstall
 
 ```bash
 sudo apt remove rodelacheck
@@ -118,12 +118,12 @@ yay -Rns rodelacheck-bin
 brew uninstall rodela-ai/rodelacheck/rodelacheck
 ```
 
-En Windows, elimina la carpeta y la entrada del `PATH`.
+On Windows, remove the folder and the `PATH` entry.
 
-## Limitaciones de instalación
+## Installation limits
 
-1. La firma de paquetes de distribución es clásica.
-2. El repositorio APT no está firmado hasta que se configure la clave GPG.
-3. El tap de Homebrew no está publicado hasta que exista el repositorio y la release.
-4. AUR no está publicado hasta que se registre la clave SSH.
-5. Chocolatey no forma parte de v0.1.0.
+1. Distribution package signatures are classical.
+2. The APT repository is not signed until the GPG key is configured.
+3. The Homebrew tap is not published until the repository and the release exist.
+4. AUR is not published until the SSH key is registered.
+5. Chocolatey is not part of v0.1.0.

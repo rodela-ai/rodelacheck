@@ -4,12 +4,12 @@
 pkgname=rodelacheck-bin
 pkgver=0.1.0
 pkgrel=1
-pkgdesc='Escáner de preparación post-cuántica para repositorios y cadenas de suministro Linux'
+pkgdesc='Post-quantum readiness scanner for Git repositories and Linux supply chains'
 arch=('x86_64' 'aarch64')
 url='https://github.com/rodela-ai/rodelacheck'
 license=('MIT')
 depends=('git')
-optdepends=('ca-certificates: para validar cadenas TLS')
+optdepends=('ca-certificates: for TLS chain validation')
 provides=('rodelacheck')
 conflicts=('rodelacheck')
 options=('!strip')

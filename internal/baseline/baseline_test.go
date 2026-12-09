@@ -12,7 +12,7 @@ func TestFingerprintIsStable(t *testing.T) {
 	finding := check.Finding{
 		CheckID:  "deps.go_old",
 		Path:     "go.mod",
-		Message:  "Go anterior a 1.24",
+		Message:  "Go older than 1.24",
 		Evidence: "go   1.23",
 	}
 	a := Fingerprint(finding)
@@ -26,7 +26,7 @@ func TestSaveLoadFilter(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "baseline.json")
 	findings := []check.Finding{
-		{CheckID: "deps.go_old", Path: "go.mod", Message: "Go anterior a 1.24", Evidence: "go 1.23"},
+		{CheckID: "deps.go_old", Path: "go.mod", Message: "Go older than 1.24", Evidence: "go 1.23"},
 		{CheckID: "ssh.version_old", Path: "sshd_config", Message: "OpenSSH antiguo", Evidence: "OpenSSH_9.6"},
 	}
 	if err := Save(path, findings); err != nil {
