@@ -31,6 +31,12 @@ algorithms:
     status: pqc
     aliases: [ML-DSA, ML-DSA-65]
     references: [https://example.invalid/ml-dsa]
+  - id: mldsa44-ed25519
+    name: ML-DSA-44 + Ed25519
+    family: signature
+    status: hybrid
+    aliases: [ssh-mldsa44-ed25519, mldsa44-ed25519]
+    references: [https://example.invalid/openssh-10.6]
   - id: slh-dsa
     name: SLH-DSA
     family: signature

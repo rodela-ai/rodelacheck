@@ -2,4 +2,4 @@ version: "0.2.0"
 catalog_version: 1
 files:
   VERSION: "1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9"
-  algorithms.yaml: "43ffcb5b9ba53013220f6e9b6fafe7603af8317fa87d16e72a42c2769c6cc48f"
+  algorithms.yaml: "b205f01d02f866e1179d02d02d91f7c147ca505bfcce659fc90ad7677a70acb1"

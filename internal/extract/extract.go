@@ -103,6 +103,9 @@ func (e *PatternExtractor) Extract(ctx context.Context, in Input) ([]algorithm.O
 				continue
 			}
 			line, column := check.LineColumn(in.Content, start)
+			if isCompositeComponent(in.Content, start, end, pattern.ID) {
+				continue
+			}
 			key := algorithmInfo.ID + "|" + pattern.ID + "|" + itoa(line)
 			if seen[key] {
 				continue
@@ -149,6 +152,31 @@ func (e *PatternExtractor) Extract(ctx context.Context, in Input) ([]algorithm.O
 		return occurrences[i].PatternID < occurrences[j].PatternID
 	})
 	return occurrences, nil
+}
+
+// shortcut: OpenSSH composite identifiers contain ML-DSA and Ed25519 substrings.
+// Skip those component matches until patterns can carry explicit exclusions.
+func isCompositeComponent(content []byte, start, end int, patternID string) bool {
+	if strings.Contains(patternID, "mldsa44ed25519") {
+		return false
+	}
+	lineStart := start
+	for lineStart > 0 && content[lineStart-1] != '\n' {
+		lineStart--
+	}
+	lineEnd := end
+	for lineEnd < len(content) && content[lineEnd] != '\n' {
+		lineEnd++
+	}
+	line := strings.ToLower(string(content[lineStart:lineEnd]))
+	for _, token := range []string{"ssh-mldsa44-ed25519", "mldsa44-ed25519"} {
+		index := strings.Index(line, token)
+		if index < 0 || start < lineStart+index || end > lineStart+index+len(token) {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 func inComment(content []byte, offset int) bool {

@@ -53,6 +53,22 @@ func TestExtractRSAFromGo(t *testing.T) {
 	}
 }
 
+func TestCompositeSSHSuppressesComponentMatches(t *testing.T) {
+	catalog, patterns := loadPatterns(t)
+	extractor := NewPatternExtractor(catalog, patterns)
+	occurrences, err := extractor.Extract(context.Background(), Input{
+		Path:    "main.go",
+		Kind:    algorithm.KindCode,
+		Content: []byte("const alg = \"ssh-mldsa44-ed25519\"\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occurrences) != 1 || occurrences[0].AlgorithmID != "mldsa44-ed25519" {
+		t.Fatalf("unexpected occurrences: %+v", occurrences)
+	}
+}
+
 func TestExtractTLS12FromConfig(t *testing.T) {
 	catalog, patterns := loadPatterns(t)
 	extractor := NewPatternExtractor(catalog, patterns)

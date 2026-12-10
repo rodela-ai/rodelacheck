@@ -84,6 +84,18 @@ patterns:
 
     source: "RPRS 0.1"
     reviewed: "2026-12-09"
+  - id: code.mldsa44ed25519
+    artifact: code
+    languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
+    globs: ["*.rs", "*.go", "*.py", "*.js", "*.ts", "*.java", "*.c", "*.h", "*.cpp", "*.cc", "*.cs", "*.rb", "*.php", "*.kt", "*.swift"]
+    regex: '(?i)\bssh-mldsa44-ed25519\b|\bmldsa44-ed25519\b'
+    algorithm: mldsa44-ed25519
+    context: code
+    confidence: high
+    message: "Composite ML-DSA-44 and Ed25519 signature usage in source code."
+
+    source: "OpenSSH 10.6 release notes"
+    reviewed: "2026-12-10"
   - id: code.slhdsa
     artifact: code
     languages: [rust, go, python, javascript, typescript, java, c, cpp, csharp, ruby, php, kotlin, swift]
@@ -118,6 +130,17 @@ patterns:
 
     source: "RPRS 0.1"
     reviewed: "2026-12-09"
+  - id: config.ssh.mldsa44ed25519
+    artifact: config
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
+    regex: '(?i)\bssh-mldsa44-ed25519\b|\bmldsa44-ed25519\b'
+    algorithm: mldsa44-ed25519
+    context: config
+    confidence: high
+    message: "Composite ML-DSA-44 and Ed25519 signature in SSH configuration."
+
+    source: "OpenSSH 10.6 release notes"
+    reviewed: "2026-12-10"
   - id: config.tls10
     artifact: config
     globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "Dockerfile", "Dockerfile.*"]
@@ -349,6 +372,17 @@ patterns:
 
     source: "RPRS 0.1"
     reviewed: "2026-12-09"
+  - id: text.mldsa44ed25519
+    artifact: text
+    globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
+    regex: '(?i)\bssh-mldsa44-ed25519\b|\bmldsa44-ed25519\b'
+    algorithm: mldsa44-ed25519
+    context: declared
+    confidence: low
+    message: "Composite ML-DSA-44 and Ed25519 signature mentioned in text or prompt."
+
+    source: "OpenSSH 10.6 release notes"
+    reviewed: "2026-12-10"
   - id: text.mldsa
     artifact: text
     globs: ["*.md", "*.txt", "*.rst", "*.adoc", "*.prompt"]
