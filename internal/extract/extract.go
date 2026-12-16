@@ -170,11 +170,19 @@ func isCompositeComponent(content []byte, start, end int, patternID string) bool
 	}
 	line := strings.ToLower(string(content[lineStart:lineEnd]))
 	for _, token := range []string{"ssh-mldsa44-ed25519", "mldsa44-ed25519"} {
-		index := strings.Index(line, token)
-		if index < 0 || start < lineStart+index || end > lineStart+index+len(token) {
-			continue
+		for search := 0; search < len(line); {
+			index := strings.Index(line[search:], token)
+			if index < 0 {
+				break
+			}
+			index += search
+			tokenStart := lineStart + index
+			tokenEnd := tokenStart + len(token)
+			if start >= tokenStart && end <= tokenEnd {
+				return true
+			}
+			search = index + len(token)
 		}
-		return true
 	}
 	return false
 }

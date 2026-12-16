@@ -132,7 +132,7 @@ patterns:
     reviewed: "2026-12-09"
   - id: config.ssh.mldsa44ed25519
     artifact: config
-    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub"]
+    globs: ["*.conf", "*.cnf", "*.ini", "*.yaml", "*.yml", "*.toml", "*.json", "*.sh", "Dockerfile", "Dockerfile.*", "authorized_keys", "*.pub", "sshd_config", "ssh_config"]
     regex: '(?i)\bssh-mldsa44-ed25519\b|\bmldsa44-ed25519\b'
     algorithm: mldsa44-ed25519
     context: config

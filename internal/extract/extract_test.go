@@ -59,7 +59,23 @@ func TestCompositeSSHSuppressesComponentMatches(t *testing.T) {
 	occurrences, err := extractor.Extract(context.Background(), Input{
 		Path:    "main.go",
 		Kind:    algorithm.KindCode,
-		Content: []byte("const alg = \"ssh-mldsa44-ed25519\"\n"),
+		Content: []byte("const alg = \"ssh-mldsa44-ed25519 ssh-mldsa44-ed25519\"\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occurrences) != 1 || occurrences[0].AlgorithmID != "mldsa44-ed25519" {
+		t.Fatalf("unexpected occurrences: %+v", occurrences)
+	}
+}
+
+func TestExtractCompositeFromSSHDConfig(t *testing.T) {
+	catalog, patterns := loadPatterns(t)
+	extractor := NewPatternExtractor(catalog, patterns)
+	occurrences, err := extractor.Extract(context.Background(), Input{
+		Path:    "sshd_config",
+		Kind:    algorithm.KindConfig,
+		Content: []byte("PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519\n"),
 	})
 	if err != nil {
 		t.Fatal(err)

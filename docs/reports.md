@@ -88,7 +88,7 @@ Severity mapping:
 
 ```text
 +-------------------------------------------------------------------------------
-| RODELA CHECK  0.3.3
+| RODELA CHECK  0.3.4
 | POST-QUANTUM READINESS REPORT
 +-------------------------------------------------------------------------------
   [TARGET]       /home/user/project
